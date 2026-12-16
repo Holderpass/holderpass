@@ -2,7 +2,7 @@
 # Deploys OpenZeppelin's own example claim issuer (v0.8.0) to Stellar testnet,
 # signs claims with holderpass, and asks the contract whether it accepts them.
 #
-# Needs: bash, git, go, cargo with wasm32v1-none, and stellar-cli.
+# Needs: bash, curl, git, go, cargo with wasm32v1-none, and stellar-cli.
 # Uses throwaway testnet accounts in a temporary directory. Takes a few minutes.
 set -euo pipefail
 
@@ -35,9 +35,22 @@ for c in claim-topics-and-issuers claim-issuer; do
 done
 wasm="$CARGO_TARGET_DIR/wasm32v1-none/release"
 
+# The testnet faucet fails now and then, and stellar-cli does not always say
+# so. Ask Horizon whether the account is really there, and retry if not.
+new_account() {
+  local who=$1
+  stellar keys generate "$who" >>"$log" 2>&1
+  for _ in 1 2 3 4 5 6; do
+    stellar keys fund "$who" "${net[@]}" >>"$log" 2>&1 || true
+    curl -fsS -o /dev/null "https://horizon-testnet.stellar.org/accounts/$(stellar keys address "$who")" 2>>"$log" && return
+    sleep 5
+  done
+  echo "could not fund a testnet account for $who; the faucet may be down" >&3
+  return 1
+}
 echo "Funding throwaway accounts"
 for who in admin signer stranger holder other; do
-  stellar keys generate "$who" "${net[@]}" --fund >>"$log" 2>&1
+  new_account "$who"
 done
 admin=$(stellar keys address admin)
 holder=$(stellar keys address holder)

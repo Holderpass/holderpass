@@ -3,7 +3,7 @@
 # testnet with the Holderpass issuer contract as its trusted KYC issuer, gives
 # three investors some tokens, then cancels one of them and tries to move money.
 #
-# Needs: bash 4+, git, go, cargo with wasm32v1-none, and stellar-cli.
+# Needs: bash 4+, curl, git, go, cargo with wasm32v1-none, and stellar-cli.
 # Uses throwaway testnet accounts. The first run compiles a lot; allow an hour.
 # Set OZ_DIR to reuse an existing checkout of stellar-contracts v0.8.0.
 set -euo pipefail
@@ -37,18 +37,39 @@ for c in claim-topics-and-issuers identity identity-registry identity-verifier c
   stellar contract build --manifest-path "$oz/examples/rwa/$c/Cargo.toml" >>"$log" 2>&1
 done
 
+# The testnet faucet fails now and then, and stellar-cli does not always say
+# so. Ask Horizon whether the account is really there, and retry if not.
+new_account() {
+  local who=$1
+  stellar keys generate "$who" >>"$log" 2>&1
+  for _ in 1 2 3 4 5 6; do
+    stellar keys fund "$who" "${net[@]}" >>"$log" 2>&1 || true
+    curl -fsS -o /dev/null "https://horizon-testnet.stellar.org/accounts/$(stellar keys address "$who")" 2>>"$log" && return
+    sleep 5
+  done
+  echo "could not fund a testnet account for $who; the faucet may be down" >&3
+  return 1
+}
 echo "Funding throwaway accounts"
 people=(alice bob carol)
-for who in admin signer "${people[@]}"; do
-  stellar keys generate "$who" "${net[@]}" --fund >>"$log" 2>&1
+for who in admin signer guard "${people[@]}"; do
+  new_account "$who"
 done
 admin=$(stellar keys address admin)
+guard=$(stellar keys address guard)
 declare -A wallet identity
 for who in "${people[@]}"; do wallet[$who]=$(stellar keys address "$who"); done
 
 deploy() { # deploy <wasm name> [constructor args...] -> contract id
-  local name=$1; shift
-  stellar contract deploy "${net[@]}" --source admin --wasm "$wasm/$name.wasm" -- "$@" 2>>"$log"
+  local name=$1 id; shift
+  for _ in 1 2 3 4; do # public testnet RPC drops a request now and then
+    if id=$(stellar contract deploy "${net[@]}" --source admin --wasm "$wasm/$name.wasm" -- "$@" 2>>"$log"); then
+      printf '%s\n' "$id"
+      return
+    fi
+    sleep 5
+  done
+  return 1
 }
 invoke() { # invoke <source> <contract id> <function> [args...]
   local source=$1 id=$2; shift 2
@@ -63,6 +84,8 @@ quietly invoke admin "$topics" add_claim_topic --claim_topic 1 --operator "$admi
 quietly invoke admin "$topics" add_trusted_issuer --trusted_issuer "$issuer" --claim_topics '[1]' --operator "$admin"
 signer_key=$(stellar strkey decode "$(stellar keys address signer)" | grep -oE '[0-9a-f]{64}' | head -1)
 quietly invoke admin "$issuer" allow_key --public_key "$signer_key" --registry "$topics" --claim_topic 1
+# guard can cancel holders and nothing else.
+quietly invoke admin "$issuer" set_canceller --canceller "$guard"
 
 registry=$(deploy rwa_identity_registry_example --admin "$admin" --manager "$admin")
 verifier=$(deploy rwa_identity_verifier_example --admin "$admin" --manager "$admin" \
@@ -122,9 +145,10 @@ send() {
   [ "$got" = "$want" ] || ok=1
   report "$ok" "$got" "$what" "$(link_in "$out")"
 }
-owner_does() { # owner_does <cancel|restore> <person>
-  local out
-  out=$(invoke admin "$issuer" "$1" --identity "${identity[$2]}" --claim_topic 1 2>&1)
+change() { # change <cancel|restore> <person>: cancel with the guard key, restore with the owner key
+  local out source=admin extra=()
+  if [ "$1" = cancel ]; then source=guard; extra=(--operator "$guard"); fi
+  out=$(invoke "$source" "$issuer" "$1" --identity "${identity[$2]}" --claim_topic 1 "${extra[@]}" 2>&1)
   printf '%s\n' "$out" >>"$log"
   report 0 "done" "The issuer ${1}s ${2^}" "$(link_in "$out")"
 }
@@ -134,7 +158,7 @@ echo "Everyone has passed KYC"
 send allowed alice bob
 echo
 echo "Alice fails a sanctions check"
-owner_does cancel alice
+change cancel alice
 send blocked alice bob
 send blocked bob alice
 send allowed bob carol
@@ -150,7 +174,7 @@ else
 fi
 echo
 echo "Alice is cleared"
-owner_does restore alice
+change restore alice
 send blocked alice bob
 stamp alice
 report 0 "done" "Alice gets a new claim"
