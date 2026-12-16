@@ -73,11 +73,11 @@ async function start() {
     $("add").disabled = true;
     $("problem").hidden = true;
     try {
-      step("Connecting to Freighter…");
+      step("Connecting to your wallet…");
       const wallet = await connect(found.owner);
       step("Checking the transaction…");
       const hash = await addClaim(server, claim, wallet, (s) =>
-        step(s === "sign" ? "Approve it in Freighter." : "Waiting for Stellar to confirm. This takes a few seconds."));
+        step(s === "sign" ? "Approve it in your wallet." : "Waiting for Stellar to confirm. This takes a few seconds."));
       done("You’re all set", `Your verification is added and valid until ${until}. You can close this page.`);
       $("receipt").querySelector("a").href = `https://stellar.expert/explorer/testnet/tx/${hash}`;
       $("receipt").hidden = false;

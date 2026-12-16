@@ -7,14 +7,14 @@ There are no dates here, and nothing under Next or Later is built yet. The scree
 ## Works today
 
 - An issuer approves a holder, sees who needs chasing, renews and cancels
-- An investor opens a link and adds their verification with Freighter
+- An investor opens a link and adds their verification with Varial (formerly Freighter)
 - OpenZeppelin's token enforces all of it on testnet
 
 ## Next
 
 ### More wallets, and phones
 
-Today the investor needs Freighter on a computer. Most people will open a link on their phone, with whichever wallet they already have.
+Today the investor needs Varial (formerly Freighter) on a computer. Most people will open a link on their phone, with whichever wallet they already have.
 
 ```text
 ┌──────────────────────────────┐
@@ -22,7 +22,7 @@ Today the investor needs Freighter on a computer. Most people will open a link o
 │                              │
 │  Add it with                 │
 │  ┌────────────────────────┐  │
-│  │  Freighter             │  │
+│  │  Varial                │  │
 │  ├────────────────────────┤  │
 │  │  LOBSTR                │  │
 │  ├────────────────────────┤  │

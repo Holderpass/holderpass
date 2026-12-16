@@ -86,7 +86,7 @@ Approving a holder signs their claim. On OpenZeppelin's identity contract only t
 
 <img src="docs/investor-page.jpg" alt="The investor page: You've been verified, with the wallet it is for, the expiry date, and one button: Add with Freighter" width="600">
 
-An investor shouldn't need a terminal to finish KYC. `investor/` is a static page: they open the link from your screen, press **Add with Freighter**, approve, and they can hold the token. ([One of those, on testnet](https://stellar.expert/explorer/testnet/tx/444dc1dea6cf08ee6cef1615e13db0595f3d9706510720b0daa2351ff1631a70).)
+An investor shouldn't need a terminal to finish KYC. `investor/` is a static page: they open the link from your screen, press one button, approve in Varial (the wallet formerly called Freighter), and they can hold the token. ([One of those, on testnet](https://stellar.expert/explorer/testnet/tx/444dc1dea6cf08ee6cef1615e13db0595f3d9706510720b0daa2351ff1631a70).)
 
 It is live at https://holderpass.github.io/holderpass/, published from this repository, and on testnet `holderpass serve` links to it with no setup.
 
@@ -102,7 +102,7 @@ holderpass serve -network testnet -issuer <issuer> -investor-page https://kyc.ex
 
 A page that asks people to sign things from a link deserves suspicion, so this one will only ever open the wallet for one thing: a call to `add_claim` on the identity contract in the link, with exactly the claim in the link, authorising nothing else, for a fee under 5 XLM. If a contract tries to get a token transfer or any other permission signed along with it, the wallet is never opened. Those cases are in `investor/test/`.
 
-For now it works on testnet, with Freighter, for identity contracts owned by an ordinary (G...) account.
+For now it works on testnet, with Varial (formerly Freighter), for identity contracts owned by an ordinary (G...) account.
 
 ## Cancel one holder
 
