@@ -15,6 +15,8 @@ It has four parts:
 
 **Status: early. It works against OpenZeppelin's contracts on testnet. Not audited. Don't use it on mainnet.**
 
+What's coming next is in the [roadmap](ROADMAP.md).
+
 ## Run the issuer's screen
 
 One binary, no database, nothing hosted by us. You need [Go](https://go.dev/dl/) to install it and [stellar-cli](https://developers.stellar.org/docs/tools/cli) to set up the contract.
@@ -61,7 +63,7 @@ Open http://127.0.0.1:8787.
 
 ### What it does
 
-Approving a holder signs their claim. On OpenZeppelin's identity contract only the holder can add a claim, so you then send them a link to [the investor's page](#the-investors-page), or a stellar-cli command if you don't host the page. From then on the screen reads the chain and tells you where each holder stands:
+Approving a holder signs their claim. On OpenZeppelin's identity contract only the holder can add a claim, so you then send them the link it gives you to [the investor's page](#the-investors-page) (or a stellar-cli command, if they prefer). From then on the screen reads the chain and tells you where each holder stands:
 
 | Status | Meaning |
 | --- | --- |
@@ -86,7 +88,9 @@ Approving a holder signs their claim. On OpenZeppelin's identity contract only t
 
 An investor shouldn't need a terminal to finish KYC. `investor/` is a static page: they open the link from your screen, press **Add with Freighter**, approve, and they can hold the token. ([One of those, on testnet](https://stellar.expert/explorer/testnet/tx/444dc1dea6cf08ee6cef1615e13db0595f3d9706510720b0daa2351ff1631a70).)
 
-There is no backend. The signed claim travels in the part of the link after the `#`, which browsers don't send to the web server. Build it, put the `dist` folder on any static host, and tell the issuer's screen where it is:
+It is live at https://holderpass.github.io/holderpass/, published from this repository, and on testnet `holderpass serve` links to it with no setup.
+
+There is no backend. The signed claim travels in the part of the link after the `#`, which browsers don't send to the web server. To host it yourself, put the `dist` folder on any static host and tell the issuer's screen where it is:
 
 ```sh
 cd investor
