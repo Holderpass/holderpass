@@ -1,0 +1,395 @@
+package chain
+
+import (
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/stellar/go-stellar-sdk/keypair"
+	"github.com/stellar/go-stellar-sdk/network"
+	"github.com/stellar/go-stellar-sdk/strkey"
+	"github.com/stellar/go-stellar-sdk/txnbuild"
+	"github.com/stellar/go-stellar-sdk/xdr"
+)
+
+var (
+	issuerID   = contractID(1)
+	otherID    = contractID(2)
+	identityID = contractID(3)
+)
+
+func contractID(b byte) string {
+	raw := make([]byte, 32)
+	raw[31] = b
+	return strkey.MustEncode(strkey.VersionByteContract, raw)
+}
+
+// fakeRPC is a Stellar RPC server that answers from the functions a test sets.
+type fakeRPC struct {
+	t        *testing.T
+	simulate func(contract, function string, args []xdr.ScVal) map[string]any
+	txStatus string
+	sent     []string // envelopes given to sendTransaction
+}
+
+func (f *fakeRPC) client() *Client {
+	srv := httptest.NewServer(http.HandlerFunc(f.serve))
+	f.t.Cleanup(srv.Close)
+	c, err := New(srv.URL, network.TestNetworkPassphrase, issuerID)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return c
+}
+
+func (f *fakeRPC) serve(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ID     json.RawMessage `json:"id"`
+		Method string          `json:"method"`
+		Params map[string]any  `json:"params"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		f.t.Errorf("bad request: %v", err)
+		return
+	}
+	var result any
+	switch req.Method {
+	case "simulateTransaction":
+		var env xdr.TransactionEnvelope
+		if err := xdr.SafeUnmarshalBase64(req.Params["transaction"].(string), &env); err != nil {
+			f.t.Errorf("bad envelope: %v", err)
+			return
+		}
+		call := env.Operations()[0].Body.MustInvokeHostFunctionOp().HostFunction.MustInvokeContract()
+		contract, err := call.ContractAddress.String()
+		if err != nil {
+			f.t.Errorf("bad contract address: %v", err)
+			return
+		}
+		result = f.simulate(contract, string(call.FunctionName), call.Args)
+	case "getLedgerEntries":
+		result = map[string]any{"latestLedger": 10, "entries": []any{map[string]any{
+			"xdr": mustB64(f.t, xdr.LedgerEntryData{
+				Type:    xdr.LedgerEntryTypeAccount,
+				Account: &xdr.AccountEntry{AccountId: xdr.MustAddress(keypair.MustRandom().Address()), SeqNum: 41},
+			}),
+			"lastModifiedLedgerSeq": 9,
+		}}}
+	case "sendTransaction":
+		f.sent = append(f.sent, req.Params["transaction"].(string))
+		result = map[string]any{"status": "PENDING", "hash": "abc123", "latestLedger": 10, "latestLedgerCloseTime": "1"}
+	case "getTransaction":
+		result = map[string]any{"status": f.txStatus, "latestLedger": 11, "latestLedgerCloseTime": "1", "oldestLedgerCloseTime": "1"}
+	default:
+		f.t.Errorf("unexpected method %s", req.Method)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result})
+}
+
+func mustB64(t *testing.T, v any) string {
+	t.Helper()
+	s, err := xdr.MarshalBase64(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func returns(t *testing.T, v xdr.ScVal) map[string]any {
+	return map[string]any{"latestLedger": 10, "results": []any{map[string]any{"xdr": mustB64(t, v)}}}
+}
+
+func fails(message string) map[string]any {
+	return map[string]any{"latestLedger": 10, "error": message}
+}
+
+func u32(n uint32) xdr.ScVal { return u32Val(n) }
+
+func boolean(b bool) xdr.ScVal { return xdr.ScVal{Type: xdr.ScValTypeScvBool, B: &b} }
+
+func vec(items ...xdr.ScVal) xdr.ScVal {
+	v := xdr.ScVec(items)
+	p := &v
+	return xdr.ScVal{Type: xdr.ScValTypeScvVec, Vec: &p}
+}
+
+func addr(t *testing.T, s string) xdr.ScVal {
+	t.Helper()
+	v, err := addressVal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func addressOf(t *testing.T, v xdr.ScVal) string {
+	t.Helper()
+	s, err := v.MustAddress().String()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestNonce(t *testing.T) {
+	f := &fakeRPC{t: t}
+	f.simulate = func(contract, function string, args []xdr.ScVal) map[string]any {
+		if contract != issuerID || function != "nonce" || len(args) != 2 ||
+			addressOf(t, args[0]) != identityID || args[1].MustU32() != 7 {
+			t.Errorf("unexpected call: %s %s %v", contract, function, args)
+		}
+		return returns(t, u32(3))
+	}
+	got, err := f.client().Nonce(context.Background(), identityID, 7)
+	if err != nil || got != 3 {
+		t.Fatalf("Nonce = %d, %v; want 3", got, err)
+	}
+}
+
+func TestIsCancelled(t *testing.T) {
+	for _, want := range []bool{true, false} {
+		f := &fakeRPC{t: t}
+		f.simulate = func(contract, function string, args []xdr.ScVal) map[string]any {
+			if contract != issuerID || function != "is_cancelled" {
+				t.Errorf("unexpected call: %s %s", contract, function)
+			}
+			return returns(t, boolean(want))
+		}
+		got, err := f.client().IsCancelled(context.Background(), identityID, 1)
+		if err != nil || got != want {
+			t.Fatalf("IsCancelled = %v, %v; want %v", got, err, want)
+		}
+	}
+}
+
+func TestReadThatFailsIsAnError(t *testing.T) {
+	f := &fakeRPC{t: t}
+	f.simulate = func(string, string, []xdr.ScVal) map[string]any {
+		return fails("HostError: Error(Storage, MissingValue)")
+	}
+	if _, err := f.client().IsCancelled(context.Background(), identityID, 1); err == nil {
+		t.Fatal("a failed read must not look like \"not cancelled\"")
+	}
+}
+
+func TestIsClaimValid(t *testing.T) {
+	cases := []struct {
+		name      string
+		answer    map[string]any
+		want      bool
+		wantError bool
+	}{
+		{"accepted", map[string]any{"latestLedger": 10, "results": []any{map[string]any{"xdr": "AAAAAQ=="}}}, true, false},
+		{"refused by the contract", fails("HostError: Error(Contract, #7004)"), false, false},
+		{"signature does not verify", fails("HostError: Error(Crypto, InvalidInput)"), false, false},
+		{"no such contract", fails("HostError: Error(Storage, MissingValue)"), false, true},
+		{"not an issuer contract", fails("HostError: Error(WasmVm, MissingValue)"), false, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeRPC{t: t}
+			f.simulate = func(contract, function string, args []xdr.ScVal) map[string]any {
+				if contract != issuerID || function != "is_claim_valid" || len(args) != 5 || args[2].MustU32() != 101 ||
+					hex.EncodeToString(args[3].MustBytes()) != "aabb" || hex.EncodeToString(args[4].MustBytes()) != "ccdd" {
+					t.Errorf("unexpected call: %s %s %v", contract, function, args)
+				}
+				return tc.answer
+			}
+			got, err := f.client().IsClaimValid(context.Background(), identityID, 1, []byte{0xaa, 0xbb}, []byte{0xcc, 0xdd})
+			if (err != nil) != tc.wantError || got != tc.want {
+				t.Fatalf("got %v, %v; want %v, error=%v", got, err, tc.want, tc.wantError)
+			}
+		})
+	}
+}
+
+func TestUnreachableServerIsAnError(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close()
+	c, err := New(srv.URL, network.TestNetworkPassphrase, issuerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.IsClaimValid(context.Background(), identityID, 1, []byte{1}, []byte{2}); err == nil {
+		t.Fatal("an unreachable server must be an error, not a refused claim")
+	}
+}
+
+func claimVal(t *testing.T, issuer string, topic uint32, sig, data []byte) xdr.ScVal {
+	sym := func(s string) xdr.ScVal {
+		v := xdr.ScSymbol(s)
+		return xdr.ScVal{Type: xdr.ScValTypeScvSymbol, Sym: &v}
+	}
+	uri := xdr.ScString("https://example.com")
+	m := xdr.ScMap{
+		{Key: sym("data"), Val: bytesVal(data)},
+		{Key: sym("issuer"), Val: addr(t, issuer)},
+		{Key: sym("scheme"), Val: u32(101)},
+		{Key: sym("signature"), Val: bytesVal(sig)},
+		{Key: sym("topic"), Val: u32(topic)},
+		{Key: sym("uri"), Val: xdr.ScVal{Type: xdr.ScValTypeScvString, Str: &uri}},
+	}
+	p := &m
+	return xdr.ScVal{Type: xdr.ScValTypeScvMap, Map: &p}
+}
+
+func TestInstalledClaim(t *testing.T) {
+	idA, idB := bytesVal([]byte{0xa}), bytesVal([]byte{0xb})
+	claims := map[byte]xdr.ScVal{
+		0xa: claimVal(t, otherID, 1, []byte{1}, []byte{2}),
+		0xb: claimVal(t, issuerID, 1, []byte{3}, []byte{4}),
+	}
+	ask := func(ids ...xdr.ScVal) *Claim {
+		t.Helper()
+		f := &fakeRPC{t: t}
+		f.simulate = func(contract, function string, args []xdr.ScVal) map[string]any {
+			if contract != identityID {
+				t.Errorf("asked %s, want the identity contract", contract)
+			}
+			if function == "get_claim_ids_by_topic" {
+				return returns(t, vec(ids...))
+			}
+			return returns(t, claims[args[0].MustBytes()[0]])
+		}
+		c, err := f.client().InstalledClaim(context.Background(), identityID, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+
+	if c := ask(); c != nil {
+		t.Fatalf("no claims at all: got %+v", c)
+	}
+	if c := ask(idA); c != nil {
+		t.Fatalf("only another issuer's claim: got %+v", c)
+	}
+	c := ask(idA, idB)
+	if c == nil || c.Signature[0] != 3 || c.Data[0] != 4 {
+		t.Fatalf("want this issuer's claim, got %+v", c)
+	}
+}
+
+// ---- cancel ----
+
+func simulatedCancel(t *testing.T, fee string, auth ...xdr.SorobanAuthorizationEntry) map[string]any {
+	encoded := []string{}
+	for _, a := range auth {
+		encoded = append(encoded, mustB64(t, a))
+	}
+	return map[string]any{
+		"latestLedger":    10,
+		"minResourceFee":  fee,
+		"transactionData": mustB64(t, xdr.SorobanTransactionData{}),
+		"results":         []any{map[string]any{"xdr": mustB64(t, xdr.ScVal{Type: xdr.ScValTypeScvVoid}), "auth": encoded}},
+	}
+}
+
+func sourceAuth(t *testing.T, function string, args []xdr.ScVal, subs ...xdr.SorobanAuthorizedInvocation) xdr.SorobanAuthorizationEntry {
+	contract := addr(t, issuerID).MustAddress()
+	return xdr.SorobanAuthorizationEntry{
+		Credentials: xdr.SorobanCredentials{Type: xdr.SorobanCredentialsTypeSorobanCredentialsSourceAccount},
+		RootInvocation: xdr.SorobanAuthorizedInvocation{
+			Function: xdr.SorobanAuthorizedFunction{
+				Type:       xdr.SorobanAuthorizedFunctionTypeSorobanAuthorizedFunctionTypeContractFn,
+				ContractFn: &xdr.InvokeContractArgs{ContractAddress: contract, FunctionName: xdr.ScSymbol(function), Args: args},
+			},
+			SubInvocations: subs,
+		},
+	}
+}
+
+func TestCancelSignsExactlyTheCancelCall(t *testing.T) {
+	kp := keypair.MustRandom()
+	f := &fakeRPC{t: t, txStatus: "SUCCESS"}
+	f.simulate = func(contract, function string, args []xdr.ScVal) map[string]any {
+		return simulatedCancel(t, "100000", sourceAuth(t, function, args))
+	}
+	hash, err := f.client().Cancel(context.Background(), kp, identityID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.sent) != 1 {
+		t.Fatalf("sent %d transactions, want 1", len(f.sent))
+	}
+	generic, err := txnbuild.TransactionFromXDR(f.sent[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, _ := generic.Transaction()
+	if tx.SourceAccount().AccountID != kp.Address() || tx.SequenceNumber() != 42 {
+		t.Fatalf("source %s seq %d", tx.SourceAccount().AccountID, tx.SequenceNumber())
+	}
+	h, err := tx.Hash(network.TestNetworkPassphrase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tx.Signatures()) != 1 || kp.Verify(h[:], tx.Signatures()[0].Signature) != nil {
+		t.Fatal("transaction is not signed by the canceller key for testnet")
+	}
+	if hash != hex.EncodeToString(h[:]) {
+		t.Fatalf("returned hash %s is not the hash of what was signed", hash)
+	}
+	env := tx.ToXDR()
+	call := env.Operations()[0].Body.MustInvokeHostFunctionOp().HostFunction.MustInvokeContract()
+	if string(call.FunctionName) != "cancel" || len(call.Args) != 3 ||
+		addressOf(t, call.Args[0]) != identityID || call.Args[1].MustU32() != 1 || addressOf(t, call.Args[2]) != kp.Address() {
+		t.Fatalf("unexpected call %s %v", call.FunctionName, call.Args)
+	}
+}
+
+func TestCancelErrors(t *testing.T) {
+	kp := keypair.MustRandom()
+	transfer := xdr.SorobanAuthorizedInvocation{Function: xdr.SorobanAuthorizedFunction{
+		Type:       xdr.SorobanAuthorizedFunctionTypeSorobanAuthorizedFunctionTypeContractFn,
+		ContractFn: &xdr.InvokeContractArgs{ContractAddress: addr(t, otherID).MustAddress(), FunctionName: "transfer"},
+	}}
+	cases := []struct {
+		name   string
+		answer func(function string, args []xdr.ScVal) map[string]any
+		want   error
+	}{
+		{"already cancelled", func(string, []xdr.ScVal) map[string]any { return fails("HostError: Error(Contract, #7005)") }, ErrAlreadyCancelled},
+		{"key is not the canceller", func(string, []xdr.ScVal) map[string]any { return fails("HostError: Error(Contract, #7007)") }, ErrNotCanceller},
+		{"server quotes a huge fee", func(fn string, a []xdr.ScVal) map[string]any {
+			return simulatedCancel(t, "90000000000", sourceAuth(t, fn, a))
+		}, ErrRefusedToSign},
+		{"server adds a nested permission", func(fn string, a []xdr.ScVal) map[string]any {
+			return simulatedCancel(t, "100000", sourceAuth(t, fn, a, transfer))
+		}, ErrRefusedToSign},
+		{"server adds a second permission", func(fn string, a []xdr.ScVal) map[string]any {
+			return simulatedCancel(t, "100000", sourceAuth(t, fn, a), sourceAuth(t, "transfer", nil))
+		}, ErrRefusedToSign},
+		{"server asks permission for another function", func(fn string, a []xdr.ScVal) map[string]any {
+			return simulatedCancel(t, "100000", sourceAuth(t, "restore", a))
+		}, ErrRefusedToSign},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeRPC{t: t, txStatus: "SUCCESS"}
+			f.simulate = func(_, function string, args []xdr.ScVal) map[string]any { return tc.answer(function, args) }
+			_, err := f.client().Cancel(context.Background(), kp, identityID, 1)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("got %v, want %v", err, tc.want)
+			}
+			if len(f.sent) != 0 {
+				t.Fatal("a transaction was sent")
+			}
+		})
+	}
+}
+
+func TestCancelThatFailsOnChainIsAnError(t *testing.T) {
+	f := &fakeRPC{t: t, txStatus: "FAILED"}
+	f.simulate = func(contract, function string, args []xdr.ScVal) map[string]any {
+		return simulatedCancel(t, "100000", sourceAuth(t, function, args))
+	}
+	if _, err := f.client().Cancel(context.Background(), keypair.MustRandom(), identityID, 1); err == nil {
+		t.Fatal("a failed transaction was reported as a cancellation")
+	}
+}
