@@ -105,3 +105,16 @@ func TestParseValidFor(t *testing.T) {
 		}
 	}
 }
+
+func TestVersionString(t *testing.T) {
+	for _, c := range []struct{ stamped, module, want string }{
+		{"v0.1.0", "(devel)", "v0.1.0"}, // a release binary
+		{"", "v0.1.0", "v0.1.0"},        // go install ...@v0.1.0
+		{"", "(devel)", "dev"},          // go build in a checkout
+		{"", "", "dev"},
+	} {
+		if got := versionString(c.stamped, c.module); got != c.want {
+			t.Errorf("versionString(%q, %q) = %q, want %q", c.stamped, c.module, got, c.want)
+		}
+	}
+}

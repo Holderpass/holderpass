@@ -11,6 +11,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
@@ -24,7 +25,22 @@ const usage = `usage: holderpass sign -network testnet|mainnet -issuer C... -ide
 
 The signing key is read from HOLDERPASS_SIGNING_KEY (an S... secret key).
 
-For the issuer's screen, see: holderpass serve`
+For the issuer's screen, see: holderpass serve
+For the version, see: holderpass version`
+
+// version is set when a release binary is built.
+var version string
+
+func versionString(stamped, module string) string {
+	switch {
+	case stamped != "":
+		return stamped
+	case module != "" && module != "(devel)":
+		return module
+	default:
+		return "dev"
+	}
+}
 
 // ed25519Scheme is the scheme number OpenZeppelin's issuers use for Ed25519.
 const ed25519Scheme = 101
@@ -41,6 +57,15 @@ type output struct {
 
 func main() {
 	var err error
+	if len(os.Args) == 2 && os.Args[1] == "version" {
+		info, _ := debug.ReadBuildInfo()
+		module := ""
+		if info != nil {
+			module = info.Main.Version
+		}
+		fmt.Println(versionString(version, module))
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "serve" {
 		err = serve(os.Args[2:], os.Getenv, os.Stderr)
 	} else {
