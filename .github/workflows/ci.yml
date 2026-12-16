@@ -24,3 +24,21 @@ jobs:
         run: go mod tidy -diff
       - name: go test
         run: go test -race ./...
+
+  contract:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts/issuer
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Add the Soroban wasm target
+        run: rustup target add wasm32v1-none
+      - name: fmt
+        run: cargo fmt -- --check
+      - name: clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: test
+        run: cargo test --locked
+      - name: build wasm
+        run: cargo build --locked --release --target wasm32v1-none
