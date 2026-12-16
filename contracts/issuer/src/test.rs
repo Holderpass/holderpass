@@ -176,7 +176,7 @@ fn reports_whether_a_key_is_allowed() {
 fn cancelling_a_holder_refuses_the_claim_they_already_have() {
     let s = Setup::new();
     let claim = s.sign(&s.alice, KYC);
-    s.client.cancel(&s.alice, &KYC);
+    s.client.cancel(&s.alice, &KYC, &s.owner);
     assert!(!s.accepts(&s.alice, KYC, &claim));
 }
 
@@ -184,7 +184,7 @@ fn cancelling_a_holder_refuses_the_claim_they_already_have() {
 fn cancelling_one_holder_leaves_everyone_else_alone() {
     let s = Setup::new();
     let claim = s.sign(&s.bob, KYC);
-    s.client.cancel(&s.alice, &KYC);
+    s.client.cancel(&s.alice, &KYC, &s.owner);
     assert!(s.accepts(&s.bob, KYC, &claim));
     assert!(!s.client.is_cancelled(&s.bob, &KYC));
     assert_eq!(s.client.nonce(&s.bob, &KYC), 0);
@@ -194,14 +194,14 @@ fn cancelling_one_holder_leaves_everyone_else_alone() {
 fn cancelling_one_topic_leaves_the_holders_other_topics_alone() {
     let s = Setup::new();
     let claim = s.sign(&s.alice, ACCREDITED);
-    s.client.cancel(&s.alice, &KYC);
+    s.client.cancel(&s.alice, &KYC, &s.owner);
     assert!(s.accepts(&s.alice, ACCREDITED, &claim));
 }
 
 #[test]
 fn a_claim_signed_after_the_cancellation_is_still_refused() {
     let s = Setup::new();
-    s.client.cancel(&s.alice, &KYC);
+    s.client.cancel(&s.alice, &KYC, &s.owner);
     // For example, a renewal job that did not know about the cancellation.
     let renewed = s.sign(&s.alice, KYC);
     assert!(!s.accepts(&s.alice, KYC, &renewed));
@@ -211,7 +211,7 @@ fn a_claim_signed_after_the_cancellation_is_still_refused() {
 fn a_holder_can_be_cancelled_before_any_claim_exists() {
     let s = Setup::new();
     assert!(!s.client.is_cancelled(&s.alice, &KYC));
-    s.client.cancel(&s.alice, &KYC);
+    s.client.cancel(&s.alice, &KYC, &s.owner);
     assert!(s.client.is_cancelled(&s.alice, &KYC));
 }
 
@@ -219,15 +219,15 @@ fn a_holder_can_be_cancelled_before_any_claim_exists() {
 fn cancelling_moves_the_nonce_on() {
     let s = Setup::new();
     assert_eq!(s.client.nonce(&s.alice, &KYC), 0);
-    s.client.cancel(&s.alice, &KYC);
+    s.client.cancel(&s.alice, &KYC, &s.owner);
     assert_eq!(s.client.nonce(&s.alice, &KYC), 1);
 }
 
 #[test]
 fn cancelling_twice_is_refused() {
     let s = Setup::new();
-    s.client.cancel(&s.alice, &KYC);
-    assert!(s.client.try_cancel(&s.alice, &KYC).is_err());
+    s.client.cancel(&s.alice, &KYC, &s.owner);
+    assert!(s.client.try_cancel(&s.alice, &KYC, &s.owner).is_err());
     assert_eq!(s.client.nonce(&s.alice, &KYC), 1);
 }
 
@@ -237,7 +237,7 @@ fn cancelling_twice_is_refused() {
 fn restoring_does_not_bring_the_old_claim_back() {
     let s = Setup::new();
     let old = s.sign(&s.alice, KYC);
-    s.client.cancel(&s.alice, &KYC);
+    s.client.cancel(&s.alice, &KYC, &s.owner);
     s.client.restore(&s.alice, &KYC);
     assert!(!s.client.is_cancelled(&s.alice, &KYC));
     assert!(!s.accepts(&s.alice, KYC, &old));
@@ -246,7 +246,7 @@ fn restoring_does_not_bring_the_old_claim_back() {
 #[test]
 fn after_restoring_a_new_claim_is_accepted() {
     let s = Setup::new();
-    s.client.cancel(&s.alice, &KYC);
+    s.client.cancel(&s.alice, &KYC, &s.owner);
     s.client.restore(&s.alice, &KYC);
     let new = s.sign(&s.alice, KYC);
     assert!(s.accepts(&s.alice, KYC, &new));
@@ -272,20 +272,45 @@ fn auth_as(s: &Setup, who: &Address, fn_name: &str) {
     }]);
 }
 
+/// Calls `cancel` naming `operator`, with only `signer`'s authorisation present.
+fn cancel_as(s: &Setup, operator: &Address, signer: &Address) -> bool {
+    s.env.mock_auths(&[MockAuth {
+        address: signer,
+        invoke: &MockAuthInvoke {
+            contract: &s.client.address,
+            fn_name: "cancel",
+            args: (s.alice.clone(), KYC, operator.clone()).into_val(&s.env),
+            sub_invokes: &[],
+        },
+    }]);
+    s.client.try_cancel(&s.alice, &KYC, operator).is_ok()
+}
+
 #[test]
-fn only_the_owner_can_cancel() {
+fn the_owner_can_cancel() {
     let s = Setup::new();
-    auth_as(&s, &s.bob, "cancel");
-    assert!(s.client.try_cancel(&s.alice, &KYC).is_err());
+    assert!(cancel_as(&s, &s.owner, &s.owner));
+}
+
+#[test]
+fn a_stranger_cannot_cancel() {
+    let s = Setup::new();
+    assert!(!cancel_as(&s, &s.bob, &s.bob));
     assert!(!s.client.is_cancelled(&s.alice, &KYC));
-    auth_as(&s, &s.owner, "cancel");
-    assert!(s.client.try_cancel(&s.alice, &KYC).is_ok());
+    assert_eq!(s.client.nonce(&s.alice, &KYC), 0);
+}
+
+#[test]
+fn naming_the_owner_without_their_signature_is_not_enough() {
+    let s = Setup::new();
+    assert!(!cancel_as(&s, &s.owner, &s.bob));
+    assert!(!s.client.is_cancelled(&s.alice, &KYC));
 }
 
 #[test]
 fn only_the_owner_can_restore() {
     let s = Setup::new();
-    s.client.cancel(&s.alice, &KYC);
+    s.client.cancel(&s.alice, &KYC, &s.owner);
     auth_as(&s, &s.alice, "restore");
     assert!(s.client.try_restore(&s.alice, &KYC).is_err());
     assert!(s.client.is_cancelled(&s.alice, &KYC));
@@ -305,4 +330,119 @@ fn only_the_owner_can_allow_or_remove_keys() {
         .client
         .try_remove_key(&s.public_key(), &s.registry, &KYC)
         .is_err());
+}
+
+// ---- the canceller: a second key that can cancel and nothing else ----
+
+fn with_canceller() -> (Setup, Address) {
+    let s = Setup::new();
+    let canceller = Address::generate(&s.env);
+    s.client.set_canceller(&canceller);
+    (s, canceller)
+}
+
+#[test]
+fn there_is_no_canceller_until_the_owner_names_one() {
+    let s = Setup::new();
+    assert_eq!(s.client.canceller(), None);
+}
+
+#[test]
+fn the_canceller_can_cancel() {
+    let (s, canceller) = with_canceller();
+    assert_eq!(s.client.canceller(), Some(canceller.clone()));
+    assert!(cancel_as(&s, &canceller, &canceller));
+    assert!(s.client.is_cancelled(&s.alice, &KYC));
+}
+
+#[test]
+fn naming_the_canceller_without_their_signature_is_not_enough() {
+    let (s, canceller) = with_canceller();
+    assert!(!cancel_as(&s, &canceller, &s.bob));
+    assert!(!s.client.is_cancelled(&s.alice, &KYC));
+}
+
+#[test]
+fn the_canceller_cannot_restore() {
+    let (s, canceller) = with_canceller();
+    s.client.cancel(&s.alice, &KYC, &canceller);
+    auth_as(&s, &canceller, "restore");
+    assert!(s.client.try_restore(&s.alice, &KYC).is_err());
+    assert!(s.client.is_cancelled(&s.alice, &KYC));
+}
+
+#[test]
+fn the_canceller_cannot_allow_a_key() {
+    let (s, canceller) = with_canceller();
+    let key = Bytes::from_array(&s.env, &[9; 32]);
+    s.env.mock_auths(&[MockAuth {
+        address: &canceller,
+        invoke: &MockAuthInvoke {
+            contract: &s.client.address,
+            fn_name: "allow_key",
+            args: (key.clone(), s.registry.clone(), KYC).into_val(&s.env),
+            sub_invokes: &[],
+        },
+    }]);
+    assert!(s.client.try_allow_key(&key, &s.registry, &KYC).is_err());
+    assert!(!s.client.is_key_allowed(&key, &s.registry, &KYC));
+}
+
+#[test]
+fn the_canceller_cannot_remove_a_key() {
+    let (s, canceller) = with_canceller();
+    s.env.mock_auths(&[MockAuth {
+        address: &canceller,
+        invoke: &MockAuthInvoke {
+            contract: &s.client.address,
+            fn_name: "remove_key",
+            args: (s.public_key(), s.registry.clone(), KYC).into_val(&s.env),
+            sub_invokes: &[],
+        },
+    }]);
+    assert!(s
+        .client
+        .try_remove_key(&s.public_key(), &s.registry, &KYC)
+        .is_err());
+    assert!(s.client.is_key_allowed(&s.public_key(), &s.registry, &KYC));
+}
+
+#[test]
+fn the_canceller_cannot_name_another_canceller() {
+    let (s, canceller) = with_canceller();
+    s.env.mock_auths(&[MockAuth {
+        address: &canceller,
+        invoke: &MockAuthInvoke {
+            contract: &s.client.address,
+            fn_name: "set_canceller",
+            args: (s.bob.clone(),).into_val(&s.env),
+            sub_invokes: &[],
+        },
+    }]);
+    assert!(s.client.try_set_canceller(&s.bob).is_err());
+    assert_eq!(s.client.canceller(), Some(canceller));
+}
+
+#[test]
+fn a_replaced_canceller_cannot_cancel() {
+    let (s, old) = with_canceller();
+    s.client.set_canceller(&Address::generate(&s.env));
+    assert!(!cancel_as(&s, &old, &old));
+    assert!(!s.client.is_cancelled(&s.alice, &KYC));
+}
+
+#[test]
+fn a_removed_canceller_cannot_cancel() {
+    let (s, old) = with_canceller();
+    s.client.remove_canceller();
+    assert_eq!(s.client.canceller(), None);
+    assert!(!cancel_as(&s, &old, &old));
+}
+
+#[test]
+fn only_the_owner_can_remove_the_canceller() {
+    let (s, canceller) = with_canceller();
+    s.env.mock_auths(&[]);
+    assert!(s.client.try_remove_canceller().is_err());
+    assert_eq!(s.client.canceller(), Some(canceller));
 }

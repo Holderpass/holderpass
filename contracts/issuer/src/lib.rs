@@ -10,6 +10,8 @@
 //!   for them later. Other holders are not affected.
 //! - [`Issuer::restore`] them: new claims can verify again. Claims signed
 //!   before the cancellation stay dead.
+//! - [`Issuer::set_canceller`]: name a second address that can cancel holders
+//!   and do nothing else, for a key that has to live on a server.
 //!
 //! `identity` is the holder's identity contract, the address their claims are
 //! about, not their wallet address.
@@ -47,6 +49,8 @@ pub enum Error {
     Expired = 7003,
     /// This holder is cancelled for this claim topic.
     Cancelled = 7004,
+    /// `cancel` was called by someone who is neither the owner nor the canceller.
+    NotAllowedToCancel = 7007,
     /// `cancel` was called for a holder who is already cancelled.
     AlreadyCancelled = 7005,
     /// `restore` was called for a holder who is not cancelled.
@@ -57,6 +61,7 @@ pub enum Error {
 #[derive(Clone)]
 enum Key {
     Cancelled(Address, u32),
+    Canceller,
 }
 
 #[contractevent]
@@ -106,9 +111,30 @@ impl Issuer {
             && is_key_allowed_for_registry(e, &public_key, ED25519_SCHEME, &registry)
     }
 
+    /// Lets `canceller` cancel holders, replacing any previous canceller. It
+    /// cannot restore holders, change keys or name another canceller.
+    #[only_owner]
+    pub fn set_canceller(e: &Env, canceller: Address) {
+        e.storage().instance().set(&Key::Canceller, &canceller);
+    }
+
+    #[only_owner]
+    pub fn remove_canceller(e: &Env) {
+        e.storage().instance().remove(&Key::Canceller);
+    }
+
+    pub fn canceller(e: &Env) -> Option<Address> {
+        e.storage().instance().get(&Key::Canceller)
+    }
+
     /// Cancels one holder for one claim topic, effective immediately.
-    pub fn cancel(e: &Env, identity: Address, claim_topic: u32) {
-        ownable::enforce_owner_auth(e);
+    /// `operator` is the owner or the canceller, and must authorise the call.
+    pub fn cancel(e: &Env, identity: Address, claim_topic: u32, operator: Address) {
+        operator.require_auth();
+        let operator = Some(operator);
+        if operator != ownable::get_owner(e) && operator != Self::canceller(e) {
+            panic_with_error!(e, Error::NotAllowedToCancel);
+        }
         let key = Key::Cancelled(identity.clone(), claim_topic);
         if e.storage().persistent().has(&key) {
             panic_with_error!(e, Error::AlreadyCancelled);
