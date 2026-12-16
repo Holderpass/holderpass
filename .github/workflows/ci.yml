@@ -40,5 +40,8 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: test
         run: cargo test --locked
+      - uses: stellar/stellar-cli@f2a7b74175c34585f3b30a1abf42a2d41cbcc390 # v30.0.1
+        with:
+          version: 30.0.1
       - name: build wasm
-        run: cargo build --locked --release --target wasm32v1-none
+        run: stellar contract build
