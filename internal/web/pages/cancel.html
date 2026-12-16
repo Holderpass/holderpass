@@ -1,0 +1,18 @@
+{{define "main"}}
+<div class="narrow">
+{{with .Holder}}
+  <h1>Cancel {{.Name}}?</h1>
+  <p><code>{{.Identity}}</code>, claim topic {{.Topic}}</p>
+  <ul class="plain">
+    <li>Every claim you have given them for this topic stops working, as soon as the transaction confirms.</li>
+    <li>If yours is the only claim the token accepts for them, they can no longer send or receive it.</li>
+    <li>Their balance stays in their wallet. This does not take or move any tokens.</li>
+    <li>You cannot undo this from here. Only the issuer contract's owner can restore them.</li>
+  </ul>
+  <form method="post" action="{{.URL}}/cancel" class="actions">
+    <button class="danger">Cancel this holder</button>
+    <a href="{{.URL}}">Keep them as they are</a>
+  </form>
+{{end}}
+</div>
+{{end}}

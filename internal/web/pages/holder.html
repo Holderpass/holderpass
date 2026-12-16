@@ -1,0 +1,38 @@
+{{define "main"}}
+<p class="back"><a href="/">All holders</a></p>
+{{with .Holder}}
+<h1>{{.Name}} <span class="badge {{.Kind}}">{{.Label}}</span></h1>
+<p class="lead">{{.Detail}}</p>
+<dl>
+  <dt>Identity contract</dt><dd><code>{{.Identity}}</code></dd>
+  <dt>Claim topic</dt><dd>{{.Topic}}</dd>
+</dl>
+{{end}}
+{{with .Command}}
+<h2>Send them this</h2>
+<p class="muted">Only they can add the claim to their identity contract. They replace <code>YOUR_KEY</code> with their own key and run it. It contains nothing secret.</p>
+<pre>{{.}}</pre>
+{{end}}
+{{with .Holder}}
+{{if ne .Kind "off"}}
+<h2>{{if eq .Kind "ok"}}Renew early{{else}}Sign a new claim{{end}}</h2>
+<form method="post" action="/holders" class="card">
+  <input type="hidden" name="identity" value="{{.Identity}}">
+  <input type="hidden" name="topic" value="{{.Topic}}">
+  <label>Valid for (days)
+    <input name="days" type="number" min="1" max="36500" value="365" required>
+  </label>
+  <button>Sign claim</button>
+</form>
+{{end}}
+{{end}}
+{{if .CanCancel}}
+<h2>Stop this holder</h2>
+<p class="muted">For somebody who no longer passes your checks.</p>
+<p><a class="button danger" href="{{.Holder.URL}}/cancel">Cancel this holder</a></p>
+{{end}}
+{{with .Holder}}{{if .History}}
+<h2>History</h2>
+<ul class="history">{{range .History}}<li>{{.}}</li>{{end}}</ul>
+{{end}}{{end}}
+{{end}}

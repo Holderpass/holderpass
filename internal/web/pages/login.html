@@ -1,0 +1,12 @@
+{{define "main"}}
+<div class="narrow">
+  <h1>Sign in</h1>
+  {{with .Error}}<p class="error">{{.}}</p>{{end}}
+  <form method="post" action="/login" class="card">
+    <label>Password
+      <input type="password" name="token" autocomplete="current-password" required autofocus>
+    </label>
+    <button>Sign in</button>
+  </form>
+</div>
+{{end}}

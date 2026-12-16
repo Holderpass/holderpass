@@ -1,0 +1,253 @@
+package web
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/holderpass/holderpass/internal/desk"
+)
+
+const (
+	token  = "correct horse battery staple"
+	alice  = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM"
+	issuer = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPR2"
+)
+
+var now = time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+
+type fakeDesk struct {
+	views     []desk.View
+	issued    []string
+	issueErr  error
+	cancelled []string
+}
+
+func (f *fakeDesk) List(context.Context) []desk.View { return f.views }
+func (f *fakeDesk) Get(_ context.Context, identity string, topic uint32) (desk.View, bool) {
+	for _, v := range f.views {
+		if v.Identity == identity && v.Topic == topic {
+			return v, true
+		}
+	}
+	return desk.View{}, false
+}
+func (f *fakeDesk) Issue(_ context.Context, identity string, topic uint32, reference string, days int) error {
+	if f.issueErr != nil {
+		return f.issueErr
+	}
+	f.issued = append(f.issued, strings.Join([]string{identity, reference}, "|"))
+	return nil
+}
+func (f *fakeDesk) Cancel(_ context.Context, identity string, topic uint32) error {
+	f.cancelled = append(f.cancelled, identity)
+	return nil
+}
+
+func view(status desk.Status, reference string) desk.View {
+	return desk.View{Status: status, Holder: desk.Holder{Identity: alice, Topic: 1, Reference: reference}}
+}
+
+// browser is a minimal client that keeps the session cookie.
+type browser struct {
+	t       *testing.T
+	handler http.Handler
+	cookies []*http.Cookie
+}
+
+func newBrowser(t *testing.T, f *fakeDesk, canCancel bool) *browser {
+	h, err := New(Config{
+		Desk: f, Token: token, Issuer: issuer, Network: "testnet", CanCancel: canCancel,
+		Now: func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &browser{t: t, handler: h}
+}
+
+func (b *browser) do(method, path string, form url.Values, headers ...string) *httptest.ResponseRecorder {
+	b.t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(form.Encode()))
+	if method == "POST" {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	for i := 0; i < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
+	}
+	for _, c := range b.cookies {
+		req.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	b.handler.ServeHTTP(rec, req)
+	if set := rec.Result().Cookies(); len(set) > 0 {
+		b.cookies = set
+	}
+	return rec
+}
+
+func signedIn(t *testing.T, f *fakeDesk, canCancel bool) *browser {
+	b := newBrowser(t, f, canCancel)
+	if rec := b.do("POST", "/login", url.Values{"token": {token}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("signing in: status %d", rec.Code)
+	}
+	return b
+}
+
+var holderPath = "/holders/" + alice + "/1"
+
+func TestNothingWorksWithoutSigningIn(t *testing.T) {
+	f := &fakeDesk{views: []desk.View{view(desk.Active, "customer 118")}}
+	b := newBrowser(t, f, true)
+	for _, req := range []struct{ method, path string }{
+		{"GET", "/"}, {"GET", holderPath}, {"GET", holderPath + "/cancel"},
+		{"POST", "/holders"}, {"POST", holderPath + "/cancel"},
+	} {
+		rec := b.do(req.method, req.path, url.Values{"identity": {alice}, "topic": {"1"}, "days": {"365"}})
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login" {
+			t.Errorf("%s %s: status %d, want a redirect to /login", req.method, req.path, rec.Code)
+		}
+		if strings.Contains(rec.Body.String(), "customer 118") {
+			t.Errorf("%s %s leaked holder data", req.method, req.path)
+		}
+	}
+	if len(f.issued)+len(f.cancelled) != 0 {
+		t.Fatal("something was done without signing in")
+	}
+}
+
+func TestWrongPassword(t *testing.T) {
+	b := newBrowser(t, &fakeDesk{}, true)
+	rec := b.do("POST", "/login", url.Values{"token": {"guess"}})
+	if rec.Code != http.StatusUnauthorized || len(b.cookies) != 0 {
+		t.Fatalf("status %d, cookies %v", rec.Code, b.cookies)
+	}
+}
+
+func TestSessionCookieIsLockedDown(t *testing.T) {
+	b := signedIn(t, &fakeDesk{}, true)
+	c := b.cookies[0]
+	if !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || strings.Contains(c.Value, token) {
+		t.Fatalf("cookie %+v", c)
+	}
+}
+
+func TestSigningOutEndsTheSession(t *testing.T) {
+	b := signedIn(t, &fakeDesk{}, true)
+	old := b.cookies
+	b.do("POST", "/logout", nil)
+	b.cookies = old
+	if rec := b.do("GET", "/", nil); rec.Code != http.StatusSeeOther {
+		t.Fatalf("the old cookie still works: status %d", rec.Code)
+	}
+}
+
+func TestShortPasswordIsRefused(t *testing.T) {
+	if _, err := New(Config{Desk: &fakeDesk{}, Token: "hunter2"}); err == nil {
+		t.Fatal("started with a 7 character password")
+	}
+}
+
+func TestAnotherSiteCannotCancel(t *testing.T) {
+	f := &fakeDesk{views: []desk.View{view(desk.Active, "")}}
+	b := signedIn(t, f, true)
+	rec := b.do("POST", holderPath+"/cancel", nil, "Sec-Fetch-Site", "cross-site", "Origin", "https://evil.example")
+	if rec.Code != http.StatusForbidden || len(f.cancelled) != 0 {
+		t.Fatalf("status %d, cancelled %v", rec.Code, f.cancelled)
+	}
+}
+
+func TestLookingAtTheCancelPageDoesNotCancel(t *testing.T) {
+	f := &fakeDesk{views: []desk.View{view(desk.Active, "")}}
+	b := signedIn(t, f, true)
+	if rec := b.do("GET", holderPath+"/cancel", nil); rec.Code != http.StatusOK || len(f.cancelled) != 0 {
+		t.Fatalf("status %d, cancelled %v", rec.Code, f.cancelled)
+	}
+	if rec := b.do("POST", holderPath+"/cancel", nil); rec.Code != http.StatusSeeOther || len(f.cancelled) != 1 {
+		t.Fatalf("status %d, cancelled %v", rec.Code, f.cancelled)
+	}
+}
+
+func TestNoCancelButtonWithoutACancellerKey(t *testing.T) {
+	f := &fakeDesk{views: []desk.View{view(desk.Active, "")}}
+	with := signedIn(t, f, true).do("GET", holderPath, nil).Body.String()
+	without := signedIn(t, f, false).do("GET", holderPath, nil).Body.String()
+	link := `href="` + holderPath + `/cancel"`
+	if !strings.Contains(with, link) || strings.Contains(without, link) {
+		t.Fatal("the cancel link should show only when a canceller key is configured")
+	}
+}
+
+func TestApprove(t *testing.T) {
+	f := &fakeDesk{}
+	b := signedIn(t, f, true)
+	rec := b.do("POST", "/holders", url.Values{"identity": {" " + alice + " "}, "topic": {"1"}, "days": {"365"}, "reference": {"customer 118"}})
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != holderPath {
+		t.Fatalf("status %d, location %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if len(f.issued) != 1 || f.issued[0] != alice+"|customer 118" {
+		t.Fatalf("issued %v", f.issued)
+	}
+}
+
+func TestApproveShowsWhatWentWrong(t *testing.T) {
+	f := &fakeDesk{issueErr: errors.New("this holder is cancelled")}
+	b := signedIn(t, f, true)
+	rec := b.do("POST", "/holders", url.Values{"identity": {alice}, "topic": {"1"}, "days": {"365"}})
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "this holder is cancelled") {
+		t.Fatalf("status %d\n%s", rec.Code, rec.Body)
+	}
+}
+
+func TestListSaysWhoNeedsWhat(t *testing.T) {
+	soon := view(desk.RenewSoon, "customer 7")
+	soon.ValidUntil = now.Add(10 * 24 * time.Hour)
+	unknown := view(desk.Unknown, "customer 9")
+	unknown.Problem = "asking the RPC server: connection refused"
+	f := &fakeDesk{views: []desk.View{unknown, view(desk.LockedOut, "customer 3"), soon, view(desk.Cancelled, "customer 5")}}
+	body := signedIn(t, f, true).do("GET", "/", nil).Body.String()
+	for _, want := range []string{"3 need you", "customer 3", "Locked out", "customer 7", "27 Dec 2026", "10 days", "customer 9", "connection refused", "customer 5", "Cancelled"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("home page does not say %q", want)
+		}
+	}
+}
+
+func TestReferenceIsEscaped(t *testing.T) {
+	f := &fakeDesk{views: []desk.View{view(desk.Active, `<script>alert(1)</script>`)}}
+	body := signedIn(t, f, true).do("GET", "/", nil).Body.String()
+	if strings.Contains(body, "<script>alert") {
+		t.Fatal("reference was rendered as HTML")
+	}
+}
+
+func TestWaitingHolderPageHasTheCommandToSendThem(t *testing.T) {
+	v := view(desk.WaitingForHolder, "")
+	v.Stamp = &desk.Stamp{Signature: []byte{0xaa, 0xbb}, Data: []byte{0xcc, 0xdd}}
+	body := signedIn(t, &fakeDesk{views: []desk.View{v}}, true).do("GET", holderPath, nil).Body.String()
+	for _, want := range []string{"add_claim", "--id " + alice, "--issuer " + issuer, "--signature aabb", "--data ccdd", "--network testnet", "--topic 1"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("holder page does not contain %q", want)
+		}
+	}
+}
+
+func TestActiveHolderPageHasNoCommand(t *testing.T) {
+	v := view(desk.Active, "")
+	v.Stamp = &desk.Stamp{Signature: []byte{0xaa}, Data: []byte{0xcc}}
+	body := signedIn(t, &fakeDesk{views: []desk.View{v}}, true).do("GET", holderPath, nil).Body.String()
+	if strings.Contains(body, "add_claim") {
+		t.Fatal("an active holder has nothing to add")
+	}
+}
+
+func TestUnknownHolder(t *testing.T) {
+	if rec := signedIn(t, &fakeDesk{}, true).do("GET", holderPath, nil); rec.Code != http.StatusNotFound {
+		t.Fatalf("status %d", rec.Code)
+	}
+}

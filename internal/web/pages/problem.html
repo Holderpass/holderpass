@@ -1,0 +1,7 @@
+{{define "main"}}
+<div class="narrow">
+  <h1>That did not go through</h1>
+  <p class="error">{{.Error}}</p>
+  {{with .Holder}}<p><a href="{{.URL}}">Back to {{.Name}}</a>. The status there is read from the network, so it shows whether they are cancelled or not.</p>{{end}}
+</div>
+{{end}}
