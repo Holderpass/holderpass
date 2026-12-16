@@ -6,9 +6,10 @@ Tokens built on OpenZeppelin's Stellar RWA contracts ([SEP-57](https://github.co
 
 ![The Holderpass screen on testnet: one holder waiting to add their claim, one whose claim runs out in 19 days, one cancelled](docs/issuer-screen.jpg)
 
-It has three parts:
+It has four parts:
 
 - [**A screen for the issuer**](#run-the-issuers-screen): approve a holder, see who needs to renew or hasn't added their claim yet, and cancel somebody
+- [**A page for the investor**](#the-investors-page): they open a link, connect their wallet and press one button
 - [**A claim issuer contract**](#cancel-one-holder) that can cancel one holder, for when somebody who passed KYC last year fails a sanctions check today
 - [**A command and Go package**](#sign-a-claim) that sign claims in the format OpenZeppelin's contracts check
 
@@ -60,7 +61,7 @@ Open http://127.0.0.1:8787.
 
 ### What it does
 
-Approving a holder signs their claim and gives you a command to send them, because on OpenZeppelin's identity contract only the holder can add a claim. From then on the screen reads the chain and tells you where each holder stands:
+Approving a holder signs their claim. On OpenZeppelin's identity contract only the holder can add a claim, so you then send them a link to [the investor's page](#the-investors-page), or a stellar-cli command if you don't host the page. From then on the screen reads the chain and tells you where each holder stands:
 
 | Status | Meaning |
 | --- | --- |
@@ -78,6 +79,26 @@ Approving a holder signs their claim and gives you a command to send them, becau
 - **The cancelling key is deliberately weak.** If it leaks, someone can lock your holders out until you restore them, but can't approve anybody. Don't use the owner key here.
 - **It listens on 127.0.0.1 and speaks plain HTTP**, with one shared password. For a team, put it behind a VPN or a proxy that does TLS and proper sign-in.
 - **What it stores:** one file, `holders.json`, with identity contract addresses, the reference you typed, signed claims and dates. No keys. Back it up.
+
+## The investor's page
+
+<img src="docs/investor-page.jpg" alt="The investor page: You've been verified, with the wallet it is for, the expiry date, and one button: Add with Freighter" width="600">
+
+An investor shouldn't need a terminal to finish KYC. `investor/` is a static page: they open the link from your screen, press **Add with Freighter**, approve, and they can hold the token. ([One of those, on testnet](https://stellar.expert/explorer/testnet/tx/444dc1dea6cf08ee6cef1615e13db0595f3d9706510720b0daa2351ff1631a70).)
+
+There is no backend. The signed claim travels in the part of the link after the `#`, which browsers don't send to the web server. Build it, put the `dist` folder on any static host, and tell the issuer's screen where it is:
+
+```sh
+cd investor
+npm ci
+npm run build        # -> investor/dist
+
+holderpass serve -network testnet -issuer <issuer> -investor-page https://kyc.example.com/
+```
+
+A page that asks people to sign things from a link deserves suspicion, so this one will only ever open the wallet for one thing: a call to `add_claim` on the identity contract in the link, with exactly the claim in the link, authorising nothing else, for a fee under 5 XLM. If a contract tries to get a token transfer or any other permission signed along with it, the wallet is never opened. Those cases are in `investor/test/`.
+
+For now it works on testnet, with Freighter, for identity contracts owned by an ordinary (G...) account.
 
 ## Cancel one holder
 
