@@ -19,7 +19,7 @@ func TestServeSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.rpc != "https://soroban-testnet.stellar.org" || s.listen != "127.0.0.1:8787" || s.data != "holders.json" || s.canceller != nil || s.investorPage != "" {
+	if s.rpc != "https://soroban-testnet.stellar.org" || s.listen != "127.0.0.1:8787" || s.data != "holders.json" || s.canceller != nil || s.investorPage != "https://holderpass.github.io/holderpass/" {
 		t.Fatalf("defaults: %+v", s)
 	}
 

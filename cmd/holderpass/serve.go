@@ -33,6 +33,9 @@ type serveSettings struct {
 	investorPage                string
 }
 
+// defaultInvestorPage is investor/ as this repository publishes it.
+const defaultInvestorPage = "https://holderpass.github.io/holderpass/"
+
 func checkInvestorPage(address string) error {
 	u, err := url.Parse(address)
 	if err != nil || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
@@ -66,10 +69,11 @@ func readServeSettings(args []string, getenv func(string) string) (*serveSetting
 		if s.rpc == "" {
 			s.rpc = "https://soroban-testnet.stellar.org"
 		}
-		if s.investorPage != "" {
-			if err := checkInvestorPage(s.investorPage); err != nil {
-				return nil, err
-			}
+		if s.investorPage == "" {
+			s.investorPage = defaultInvestorPage
+		}
+		if err := checkInvestorPage(s.investorPage); err != nil {
+			return nil, err
 		}
 	case "mainnet":
 		s.passphrase = network.PublicNetworkPassphrase
