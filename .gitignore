@@ -1,0 +1,10 @@
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+.env
+.env.*
+*.key
+*.db
+/testdata/oz-vectors/target/
