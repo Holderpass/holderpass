@@ -10,7 +10,10 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 log="$work/commands.log"
 : >"$log"
-trap 'status=$?; echo "Failed on line $LINENO (exit $status). Last output:"; tail -25 "$log"' ERR
+# The error message goes to fd 3, the terminal: a failing command may have
+# its own output pointed at the log, and tail must not write into that.
+exec 3>&2
+trap 'status=$?; { echo "Failed on line $LINENO (exit $status). Last output:"; tail -25 "$log"; } >&3' ERR
 set -E
 export STELLAR_CONFIG_HOME="$work/config"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$work/target}"
