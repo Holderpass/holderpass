@@ -1,0 +1,13 @@
+# Asks OpenZeppelin's own code what the right bytes are. Writes claim/testdata/vectors.json: run `cargo run` in this folder.
+[package]
+name = "oz-vectors"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+soroban-sdk = { version = "=28.0.0", features = ["testutils"] }
+stellar-tokens = "=0.8.0"
+sha2 = "0.10"
+
+[workspace]
