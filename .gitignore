@@ -8,3 +8,8 @@
 *.key
 *.db
 /testdata/oz-vectors/target/
+
+# Rust
+/contracts/*/target/
+/contracts/*/test_snapshots/
+/testdata/oz-vectors/target/
