@@ -13,3 +13,6 @@
 /contracts/*/target/
 /contracts/*/test_snapshots/
 /testdata/oz-vectors/target/
+
+# A local run of `holderpass serve`
+/holders.json

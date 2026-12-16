@@ -1,5 +1,5 @@
-// Command holderpass signs KYC claims for tokens built on OpenZeppelin's
-// Stellar RWA contracts.
+// Command holderpass issues and manages KYC claims for tokens built on
+// OpenZeppelin's Stellar RWA contracts.
 package main
 
 import (
@@ -22,7 +22,9 @@ import (
 
 const usage = `usage: holderpass sign -network testnet|mainnet -issuer C... -identity C...|G... [-topic 1] [-nonce 0] [-valid-for 365d]
 
-The signing key is read from HOLDERPASS_SIGNING_KEY (an S... secret key).`
+The signing key is read from HOLDERPASS_SIGNING_KEY (an S... secret key).
+
+For the issuer's screen, see: holderpass serve`
 
 // ed25519Scheme is the scheme number OpenZeppelin's issuers use for Ed25519.
 const ed25519Scheme = 101
@@ -38,7 +40,13 @@ type output struct {
 }
 
 func main() {
-	if err := run(os.Args[1:], os.Getenv("HOLDERPASS_SIGNING_KEY"), time.Now(), os.Stdout); err != nil {
+	var err error
+	if len(os.Args) > 1 && os.Args[1] == "serve" {
+		err = serve(os.Args[2:], os.Getenv, os.Stderr)
+	} else {
+		err = run(os.Args[1:], os.Getenv("HOLDERPASS_SIGNING_KEY"), time.Now(), os.Stdout)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "holderpass:", err)
 		os.Exit(1)
 	}
