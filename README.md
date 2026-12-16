@@ -4,12 +4,80 @@ Issue KYC claims for regulated tokens on Stellar.
 
 Tokens built on OpenZeppelin's Stellar RWA contracts ([SEP-57](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0057.md)) only let a wallet hold them if a trusted issuer has signed a claim saying the holder passed KYC. OpenZeppelin provides the contracts that check those claims. Holderpass is for the other side: the issuer who has to sign them and keep them up to date.
 
-It has two parts today:
+![The Holderpass screen on testnet: one holder waiting to add their claim, one whose claim runs out in 19 days, one cancelled](docs/issuer-screen.jpg)
 
-- a command and Go package that **sign claims** in the format OpenZeppelin's contracts check
-- a claim issuer contract that can **cancel one holder**, for when somebody who passed KYC last year fails a sanctions check today
+It has three parts:
 
-**Status: early. Both are checked against OpenZeppelin's contracts on testnet. The issuer service is not built yet. Not audited. Don't use it on mainnet.**
+- [**A screen for the issuer**](#run-the-issuers-screen): approve a holder, see who needs to renew or hasn't added their claim yet, and cancel somebody
+- [**A claim issuer contract**](#cancel-one-holder) that can cancel one holder, for when somebody who passed KYC last year fails a sanctions check today
+- [**A command and Go package**](#sign-a-claim) that sign claims in the format OpenZeppelin's contracts check
+
+**Status: early. It works against OpenZeppelin's contracts on testnet. Not audited. Don't use it on mainnet.**
+
+## Run the issuer's screen
+
+One binary, no database, nothing hosted by us. You need [Go](https://go.dev/dl/) to install it and [stellar-cli](https://developers.stellar.org/docs/tools/cli) to set up the contract.
+
+**1. Deploy the issuer contract, once.** `owner` is the key that controls it; keep that one off the server.
+
+```sh
+git clone https://github.com/Holderpass/holderpass.git
+cd holderpass/contracts/issuer
+stellar contract build
+
+stellar contract deploy --network testnet --source owner \
+  --wasm target/wasm32v1-none/release/holderpass_issuer.wasm \
+  -- --owner $(stellar keys address owner)
+```
+
+**2. Say which keys may do what.** The token's claim-topics-and-issuers contract (the `--registry` below) must already trust the new issuer for the topic.
+
+```sh
+# the key that signs claims, for topic 1 (KYC). This prints it as hex:
+stellar strkey decode $(stellar keys address signer)
+
+stellar contract invoke --network testnet --source owner --id <issuer> \
+  -- allow_key --public_key <that hex> --registry <registry> --claim_topic 1
+
+# optional: a key that can cancel holders and do nothing else
+stellar contract invoke --network testnet --source owner --id <issuer> \
+  -- set_canceller --canceller $(stellar keys address canceller)
+```
+
+**3. Run it.**
+
+```sh
+go install github.com/holderpass/holderpass/cmd/holderpass@main
+
+export HOLDERPASS_SIGNING_KEY=$(stellar keys secret signer)
+export HOLDERPASS_CANCELLER_KEY=$(stellar keys secret canceller)   # leave unset to turn cancelling off
+export HOLDERPASS_ADMIN_PASSWORD="16 characters or more"
+
+holderpass serve -network testnet -issuer <issuer>
+```
+
+Open http://127.0.0.1:8787.
+
+### What it does
+
+Approving a holder signs their claim and gives you a command to send them, because on OpenZeppelin's identity contract only the holder can add a claim. From then on the screen reads the chain and tells you where each holder stands:
+
+| Status | Meaning |
+| --- | --- |
+| Waiting for them | You signed their claim, they haven't added it. They can't use the token yet. |
+| Active | A valid claim is on chain, with more than 30 days left. |
+| Renew | Their claim runs out within 30 days. |
+| Chase renewal | It runs out within 30 days, you signed the renewal, they haven't added it. |
+| Locked out | No valid claim on chain and none waiting for them. |
+| Cancelled | Cancelled on the issuer contract. |
+| Could not check | The network didn't answer. It never guesses that somebody is fine. |
+
+### What running it means
+
+- **It holds your signing key.** Whoever controls the machine can approve holders for your token. Treat it like the key.
+- **The cancelling key is deliberately weak.** If it leaks, someone can lock your holders out until you restore them, but can't approve anybody. Don't use the owner key here.
+- **It listens on 127.0.0.1 and speaks plain HTTP**, with one shared password. For a team, put it behind a VPN or a proxy that does TLS and proper sign-in.
+- **What it stores:** one file, `holders.json`, with identity contract addresses, the reference you typed, signed claims and dates. No keys. Back it up.
 
 ## Cancel one holder
 
@@ -17,12 +85,13 @@ OpenZeppelin's example claim issuer can remove a signing key, which invalidates 
 
 | Call | Effect |
 | --- | --- |
-| `cancel(identity, claim_topic)` | The holder's claims for that topic stop verifying, and so does any claim signed for them later. |
+| `cancel(identity, claim_topic, operator)` | The holder's claims for that topic stop verifying, and so does any claim signed for them later. `operator` is the owner or the canceller. |
+| `set_canceller(canceller)` | Names a second address that can cancel holders and do nothing else, for a key that has to live on a server. `remove_canceller()` takes it away. |
 | `restore(identity, claim_topic)` | The holder can be verified again, with a new claim. Claims from before the cancellation stay dead. |
 | `is_cancelled(identity, claim_topic)` | Whether the holder is cancelled. |
 | `nonce(identity, claim_topic)` | The nonce to sign the holder's next claim with (`holderpass sign -nonce`). |
 
-`cancel` and `restore` are owner only. `identity` is the holder's identity contract, not their wallet.
+`restore` and `set_canceller` are owner only. `identity` is the holder's identity contract, not their wallet.
 
 This is what it did to OpenZeppelin's unmodified RWA token (v0.8.0) on testnet on 16 December 2026, with three investors who had all passed KYC:
 
@@ -95,7 +164,8 @@ From Go, use the [`claim`](claim/claim.go) package directly.
 ## How it is tested
 
 - `go test ./...` compares every byte format against output from OpenZeppelin's `stellar-tokens` 0.8.0. The program that produces those vectors is in [`testdata/oz-vectors`](testdata/oz-vectors).
-- `cargo test` in `contracts/issuer` covers the issuer contract, including who is allowed to cancel and restore.
+- `cargo test` in `contracts/issuer` covers the issuer contract, including who is allowed to cancel and restore, and everything the cancelling key must not be able to do.
+- The service's tests include an RPC server that lies (a huge fee, extra permissions slipped into the transaction) to check that it refuses to sign.
 - The two scripts in [`scripts`](scripts) check both parts end to end, against contracts deployed to testnet.
 
 ## What Holderpass does not do
