@@ -19,8 +19,15 @@ func TestServeSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.rpc != "https://soroban-testnet.stellar.org" || s.listen != "127.0.0.1:8787" || s.data != "holders.json" || s.canceller != nil {
+	if s.rpc != "https://soroban-testnet.stellar.org" || s.listen != "127.0.0.1:8787" || s.data != "holders.json" || s.canceller != nil || s.investorPage != "" {
 		t.Fatalf("defaults: %+v", s)
+	}
+
+	for _, page := range []string{"https://kyc.example.com/", "http://localhost:8788/"} {
+		s, err := readServeSettings([]string{"-network", "testnet", "-issuer", issuer, "-investor-page", page}, env(good))
+		if err != nil || s.investorPage != page {
+			t.Fatalf("-investor-page %s: %v", page, err)
+		}
 	}
 
 	with := map[string]string{"HOLDERPASS_CANCELLER_KEY": canceller.Seed()}
@@ -48,15 +55,18 @@ func TestServeRefuses(t *testing.T) {
 		args []string
 		env  func(string) string
 	}{
-		"no network":              {[]string{"-issuer", issuer}, env(seed, "", password)},
-		"mainnet without an RPC":  {[]string{"-network", "mainnet", "-issuer", issuer}, env(seed, "", password)},
-		"no issuer":               {[]string{"-network", "testnet"}, env(seed, "", password)},
-		"issuer is a wallet":      {[]string{"-network", "testnet", "-issuer", identity}, env(seed, "", password)},
-		"secret pasted as issuer": {[]string{"-network", "testnet", "-issuer", seed}, env(seed, "", password)},
-		"no signing key":          {ok, env("", "", password)},
-		"bad canceller key":       {ok, env(seed, "SNOTAKEY", password)},
-		"no password":             {ok, env(seed, "", "")},
-		"stray argument":          {append(append([]string{}, ok...), seed), env(seed, "", password)},
+		"investor page on mainnet": {[]string{"-network", "mainnet", "-issuer", issuer, "-rpc", "https://rpc.example", "-investor-page", "https://kyc.example/"}, env(seed, "", password)},
+		"investor page over http":  {append(append([]string{}, ok...), "-investor-page", "http://kyc.example/"), env(seed, "", password)},
+		"investor page not a URL":  {append(append([]string{}, ok...), "-investor-page", "javascript:alert(1)"), env(seed, "", password)},
+		"no network":               {[]string{"-issuer", issuer}, env(seed, "", password)},
+		"mainnet without an RPC":   {[]string{"-network", "mainnet", "-issuer", issuer}, env(seed, "", password)},
+		"no issuer":                {[]string{"-network", "testnet"}, env(seed, "", password)},
+		"issuer is a wallet":       {[]string{"-network", "testnet", "-issuer", identity}, env(seed, "", password)},
+		"secret pasted as issuer":  {[]string{"-network", "testnet", "-issuer", seed}, env(seed, "", password)},
+		"no signing key":           {ok, env("", "", password)},
+		"bad canceller key":        {ok, env(seed, "SNOTAKEY", password)},
+		"no password":              {ok, env(seed, "", "")},
+		"stray argument":           {append(append([]string{}, ok...), seed), env(seed, "", password)},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

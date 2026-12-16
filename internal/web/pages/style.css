@@ -17,6 +17,9 @@ a { color: var(--accent); }
 code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
 code { overflow-wrap: anywhere; }
 pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px; overflow-x: auto; user-select: all; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+details { margin-top: 14px; font-size: 14px; }
+summary { color: var(--muted); cursor: pointer; }
 .muted, small, .fine-print { color: var(--muted); }
 .fine-print { font-size: 13px; margin: 0; }
 .lead { font-size: 17px; margin: 0 0 20px; }

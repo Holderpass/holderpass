@@ -8,10 +8,16 @@
   <dt>Claim topic</dt><dd>{{.Topic}}</dd>
 </dl>
 {{end}}
-{{with .Command}}
-<h2>Send them this</h2>
-<p class="muted">Only they can add the claim to their identity contract. They replace <code>YOUR_KEY</code> with their own key and run it. It contains nothing secret.</p>
+{{with .Link}}
+<h2>Send them this link</h2>
+<p class="muted">They open it, connect their wallet and press one button. Only their wallet can use it, and it contains nothing secret.</p>
 <pre>{{.}}</pre>
+{{end}}
+{{if .Command}}
+{{if .Link}}<details><summary>They would rather use the command line</summary>{{else}}<h2>Send them this</h2>{{end}}
+<p class="muted">Only they can add the claim to their identity contract. They replace <code>YOUR_KEY</code> with their own key and run it. It contains nothing secret.</p>
+<pre>{{.Command}}</pre>
+{{if .Link}}</details>{{end}}
 {{end}}
 {{with .Holder}}
 {{if ne .Kind "off"}}

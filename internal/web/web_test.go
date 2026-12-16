@@ -2,10 +2,14 @@ package web
 
 import (
 	"context"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -234,6 +238,49 @@ func TestWaitingHolderPageHasTheCommandToSendThem(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("holder page does not contain %q", want)
 		}
+	}
+}
+
+// The investor page reads links in JavaScript. Both sides are tested against
+// the same file, so neither can change the format alone.
+func TestWaitingHolderPageHasTheLinkToSendThem(t *testing.T) {
+	raw, err := os.ReadFile("../../investor/testdata/link.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want struct{ Page, Network, Identity, Issuer, Signature, Data, Link string }
+	if err := json.Unmarshal(raw, &want); err != nil {
+		t.Fatal(err)
+	}
+	v := view(desk.WaitingForHolder, "customer 118")
+	v.Identity = want.Identity
+	path := "/holders/" + want.Identity + "/1"
+	v.Stamp = &desk.Stamp{}
+	if v.Stamp.Signature, err = hex.DecodeString(want.Signature); err != nil {
+		t.Fatal(err)
+	}
+	if v.Stamp.Data, err = hex.DecodeString(want.Data); err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeDesk{views: []desk.View{v}}
+
+	h, err := New(Config{Desk: f, Token: token, Issuer: want.Issuer, Network: want.Network, InvestorPage: want.Page})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := &browser{t: t, handler: h}
+	b.do("POST", "/login", url.Values{"token": {token}})
+	body := html.UnescapeString(b.do("GET", path, nil).Body.String())
+	if !strings.Contains(body, want.Link) {
+		t.Fatalf("holder page does not contain the link\n%s\n\n%s", want.Link, body)
+	}
+	if strings.Contains(want.Link, "customer") {
+		t.Fatal("the issuer's reference must not travel in the link")
+	}
+
+	without := signedIn(t, f, true).do("GET", path, nil).Body.String()
+	if strings.Contains(without, "github.io") {
+		t.Fatal("a link was shown with no investor page configured")
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/holderpass/holderpass/internal/chain"
@@ -17,7 +18,7 @@ import (
 	"github.com/stellar/go-stellar-sdk/strkey"
 )
 
-const serveUsage = `usage: holderpass serve -network testnet|mainnet -issuer C... [-rpc URL] [-data holders.json] [-listen 127.0.0.1:8787]
+const serveUsage = `usage: holderpass serve -network testnet|mainnet -issuer C... [-rpc URL] [-data holders.json] [-listen 127.0.0.1:8787] [-investor-page URL]
 
 Runs the issuer's screen. Keys and the password are read from the environment:
   HOLDERPASS_SIGNING_KEY     signs claims (S... secret key, allowed on the issuer contract)
@@ -29,6 +30,19 @@ type serveSettings struct {
 	rpc, data, listen           string
 	signer, canceller           *keypair.Full
 	password                    string
+	investorPage                string
+}
+
+func checkInvestorPage(address string) error {
+	u, err := url.Parse(address)
+	if err != nil || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		return errors.New("-investor-page must be the address where you host the page, like https://kyc.example.com/")
+	}
+	local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"
+	if u.Scheme != "https" && !(u.Scheme == "http" && local) {
+		return errors.New("-investor-page must start with https:// (http:// is allowed for localhost)")
+	}
+	return nil
 }
 
 func readServeSettings(args []string, getenv func(string) string) (*serveSettings, error) {
@@ -40,6 +54,7 @@ func readServeSettings(args []string, getenv func(string) string) (*serveSetting
 	fs.StringVar(&s.rpc, "rpc", "", "")
 	fs.StringVar(&s.data, "data", "holders.json", "")
 	fs.StringVar(&s.listen, "listen", "127.0.0.1:8787", "")
+	fs.StringVar(&s.investorPage, "investor-page", "", "")
 	// flag's own errors quote the offending value, which could be a secret.
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return nil, errors.New("could not read the arguments\n" + serveUsage)
@@ -51,10 +66,18 @@ func readServeSettings(args []string, getenv func(string) string) (*serveSetting
 		if s.rpc == "" {
 			s.rpc = "https://soroban-testnet.stellar.org"
 		}
+		if s.investorPage != "" {
+			if err := checkInvestorPage(s.investorPage); err != nil {
+				return nil, err
+			}
+		}
 	case "mainnet":
 		s.passphrase = network.PublicNetworkPassphrase
 		if s.rpc == "" {
 			return nil, errors.New("-rpc is required on mainnet: give the URL of a Stellar RPC server you trust")
+		}
+		if s.investorPage != "" {
+			return nil, errors.New("-investor-page works on testnet only for now")
 		}
 	default:
 		return nil, errors.New("-network must be testnet or mainnet")
@@ -96,6 +119,7 @@ func serve(args []string, getenv func(string) string, out io.Writer) error {
 	}
 	handler, err := web.New(web.Config{
 		Desk: d, Token: s.password, Issuer: s.issuer, Network: s.network, CanCancel: s.canceller != nil,
+		InvestorPage: s.investorPage,
 	})
 	if err != nil {
 		return err

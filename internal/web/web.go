@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -35,6 +36,9 @@ type Config struct {
 	Network   string // testnet or mainnet, as stellar-cli names them
 	CanCancel bool
 	Now       func() time.Time
+	// InvestorPage is the address of the page where holders add their claim
+	// with a browser wallet. Empty means only the command is shown.
+	InvestorPage string
 }
 
 const (
@@ -199,6 +203,7 @@ func (s *server) holder(w http.ResponseWriter, r *http.Request) {
 	row := s.row(v)
 	p := page{SignedIn: true, Network: s.cfg.Network, Holder: &row, CanCancel: s.cfg.CanCancel && v.Status != desk.Cancelled}
 	if v.Stamp != nil && (v.Status == desk.WaitingForHolder || v.Status == desk.RenewalWaiting) {
+		p.Link = s.investorLink(v)
 		p.Command = fmt.Sprintf(`stellar contract invoke \
   --network %s \
   --source YOUR_KEY \
@@ -213,6 +218,24 @@ func (s *server) holder(w http.ResponseWriter, r *http.Request) {
 			s.cfg.Network, v.Identity, v.Topic, s.cfg.Issuer, v.Stamp.Signature, v.Stamp.Data)
 	}
 	s.render(w, http.StatusOK, "holder", p)
+}
+
+// investorLink carries the signed claim to the investor page. It goes in the
+// fragment, which browsers do not send to the server hosting the page.
+func (s *server) investorLink(v desk.View) string {
+	if s.cfg.InvestorPage == "" {
+		return ""
+	}
+	q := url.Values{
+		"v":         {"1"},
+		"network":   {s.cfg.Network},
+		"identity":  {v.Identity},
+		"topic":     {strconv.FormatUint(uint64(v.Topic), 10)},
+		"issuer":    {s.cfg.Issuer},
+		"signature": {fmt.Sprintf("%x", v.Stamp.Signature)},
+		"data":      {fmt.Sprintf("%x", v.Stamp.Data)},
+	}
+	return s.cfg.InvestorPage + "#" + q.Encode()
 }
 
 func (s *server) confirmCancel(w http.ResponseWriter, r *http.Request) {
@@ -258,7 +281,7 @@ type page struct {
 	Error                      string
 	Attention, Fine, Cancelled []row
 	Holder                     *row
-	Command                    string
+	Command, Link              string
 	CanCancel                  bool
 }
 
