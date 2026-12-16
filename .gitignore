@@ -16,3 +16,7 @@
 
 # A local run of `holderpass serve`
 /holders.json
+
+# The investor page
+/investor/node_modules/
+/investor/dist/

@@ -1,0 +1,224 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as S from "@stellar/stellar-sdk";
+import { parseLink, callFor, addClaim, lookUp, TESTNET } from "../src/claim.js";
+
+const { xdr } = S;
+const fixture = JSON.parse(readFileSync(new URL("../testdata/link.json", import.meta.url)));
+const hash = new URL(fixture.link).hash;
+const claim = parseLink(hash);
+const investor = S.Keypair.random();
+const thief = S.Keypair.random().publicKey();
+
+test("reads the link the Go service writes", () => {
+  assert.equal(claim.identity, fixture.identity);
+  assert.equal(claim.issuer, fixture.issuer);
+  assert.equal(claim.topic, fixture.topic);
+  assert.equal(Buffer.from(claim.signature).toString("hex"), fixture.signature);
+  assert.equal(Buffer.from(claim.data).toString("hex"), fixture.data);
+  assert.equal(claim.validUntil.getTime(), 0x70000000 * 1000);
+});
+
+const broken = {
+  "empty": () => "",
+  "a different version": (q) => (q.set("v", "2"), q),
+  "mainnet": (q) => (q.set("network", "mainnet"), q),
+  "no identity": (q) => (q.delete("identity"), q),
+  "identity is a wallet": (q) => (q.set("identity", thief), q),
+  "issuer is nonsense": (q) => (q.set("issuer", "hello"), q),
+  "topic is not a number": (q) => (q.set("topic", "1; drop"), q),
+  "topic does not fit in u32": (q) => (q.set("topic", "4294967296"), q),
+  "signature is cut short": (q) => (q.set("signature", "abab"), q),
+  "data is not hex": (q) => (q.set("data", "zz".repeat(16)), q),
+  "data has no dates": (q) => (q.set("data", "00"), q),
+};
+for (const [name, damage] of Object.entries(broken)) {
+  test(`refuses a link: ${name}`, () => {
+    assert.throws(() => parseLink("#" + damage(new URLSearchParams(hash.slice(1))).toString()));
+  });
+}
+
+// ---- what the wallet is asked to sign ----
+
+const call = () => callFor(claim);
+const argsOf = (contract, fn, ...args) =>
+  new S.TransactionBuilder(new S.Account(investor.publicKey(), "1"), { fee: "100", networkPassphrase: TESTNET })
+    .addOperation(new S.Contract(contract).call(fn, ...args))
+    .setTimeout(60)
+    .build().operations[0].func.invokeContract;
+const invocation = (args, subInvocations = []) =>
+  new xdr.SorobanAuthorizedInvocation({
+    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(args),
+    subInvocations,
+  });
+const bySource = (root) =>
+  new xdr.SorobanAuthorizationEntry({
+    credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
+    rootInvocation: root,
+  });
+const addClaimArgs = () => argsOf(claim.identity, "add_claim", ...call().args);
+const honest = () => [bySource(invocation(addClaimArgs()))];
+
+// A network that answers every simulation with the given authorisations.
+function network({ auth, fee = "100000", status = "SUCCESS" }) {
+  const sent = [];
+  return {
+    sent,
+    getAccount: async (a) => new S.Account(a, "41"),
+    simulateTransaction: async () => ({
+      _parsed: true,
+      id: "1",
+      latestLedger: 1,
+      events: [],
+      minResourceFee: fee,
+      transactionData: new S.SorobanDataBuilder().setResourceFee(fee),
+      result: { auth, retval: xdr.ScVal.scvVoid() },
+    }),
+    sendTransaction: async (tx) => (sent.push(tx), { status: "PENDING", hash: Buffer.from(tx.hash()).toString("hex") }),
+    pollTransaction: async () => ({ status }),
+  };
+}
+function wallet() {
+  const asked = [];
+  const sign = async (envelope) => {
+    asked.push(envelope);
+    const tx = S.TransactionBuilder.fromXDR(envelope, TESTNET);
+    tx.sign(investor);
+    return tx.toXDR();
+  };
+  return { address: investor.publicKey(), sign, asked };
+}
+
+test("adds the claim when the transaction is exactly that", async () => {
+  const net = network({ auth: honest() });
+  const w = wallet();
+  const done = await addClaim(net, claim, w);
+  assert.equal(w.asked.length, 1);
+  assert.equal(net.sent.length, 1);
+  assert.match(done, /^[0-9a-f]{64}$/);
+});
+
+const native = S.Asset.native().contractId(TESTNET);
+const drain = () =>
+  invocation(argsOf(native, "transfer",
+    new S.Address(investor.publicKey()).toScVal(),
+    new S.Address(thief).toScVal(),
+    S.nativeToScVal(10000000000n, { type: "i128" })));
+
+const traps = {
+  "the contract wants to move their XLM as well": { auth: [bySource(invocation(addClaimArgs(), [drain()]))] },
+  "a second permission is slipped in": { auth: [...honest(), bySource(drain())] },
+  "the permission is for a transfer instead": { auth: [bySource(drain())] },
+  "the permission is for another contract": { auth: [bySource(invocation(argsOf(fixture.issuer, "add_claim", ...call().args)))] },
+  "the permission is for another claim": { auth: [bySource(invocation(argsOf(claim.identity, "add_claim", S.nativeToScVal(2, { type: "u32" }))))] },
+  "no permission is asked for, so anyone could be the owner": { auth: [] },
+  "the fee is enormous": { auth: honest(), fee: "900000000" },
+};
+for (const [name, answer] of Object.entries(traps)) {
+  test(`never opens the wallet if ${name}`, async () => {
+    const net = network(answer);
+    const w = wallet();
+    await assert.rejects(addClaim(net, claim, w));
+    assert.equal(w.asked.length, 0);
+    assert.equal(net.sent.length, 0);
+  });
+}
+
+test("does not send a transaction the wallet changed", async () => {
+  const net = network({ auth: honest() });
+  const w = wallet();
+  w.sign = async () => {
+    const tx = new S.TransactionBuilder(new S.Account(investor.publicKey(), "41"), { fee: "100", networkPassphrase: TESTNET })
+      .addOperation(S.Operation.payment({ destination: thief, asset: S.Asset.native(), amount: "1" }))
+      .setTimeout(60)
+      .build();
+    tx.sign(investor);
+    return tx.toXDR();
+  };
+  await assert.rejects(addClaim(net, claim, w));
+  assert.equal(net.sent.length, 0);
+});
+
+test("says so when the transaction fails on the network", async () => {
+  const net = network({ auth: honest(), status: "FAILED" });
+  await assert.rejects(addClaim(net, claim, wallet()), /did not go through/);
+});
+
+test("tells them when the wallet has never been funded", async () => {
+  const net = network({ auth: honest() });
+  net.getAccount = async () => {
+    throw new Error("Account not found: " + investor.publicKey());
+  };
+  await assert.rejects(addClaim(net, claim, wallet()), /needs a little XLM/);
+});
+
+// ---- what the page says before anyone presses anything ----
+
+function ledger({ valid = () => null, installed = [] }) {
+  const owner = investor.publicKey();
+  const ids = installed.map((_, i) => xdr.ScVal.scvBytes(new Uint8Array(32).fill(i)));
+  return {
+    simulateTransaction: async (tx) => {
+      const ic = tx.operations[0].func.invokeContract;
+      const fn = String(ic.functionName);
+      const ok = (retval) => ({ _parsed: true, id: "1", latestLedger: 1, events: [], minResourceFee: "1", transactionData: new S.SorobanDataBuilder(), result: { auth: [], retval } });
+      if (fn === "get_owner") return ok(new S.Address(owner).toScVal());
+      if (fn === "get_claim_ids_by_topic") return ok(xdr.ScVal.scvVec(ids));
+      if (fn === "get_claim") {
+        const c = installed[S.scValToNative(ic.args[0])[0]];
+        return ok(S.nativeToScVal({
+          data: c.data, issuer: new S.Address(c.issuer), scheme: 101, signature: c.signature, topic: claim.topic, uri: "x",
+        }));
+      }
+      if (fn === "is_claim_valid") {
+        const problem = valid(S.scValToNative(ic.args[3]));
+        return problem ? { _parsed: true, id: "1", latestLedger: 1, events: [], error: problem } : ok(xdr.ScVal.scvVoid());
+      }
+      throw new Error("unexpected call " + fn);
+    },
+  };
+}
+const until = (seconds) => {
+  const data = new Uint8Array(16);
+  new DataView(data.buffer).setBigUint64(8, BigInt(seconds));
+  return data;
+};
+const otherSignature = new Uint8Array(96).fill(7);
+
+test("ready, and says whose wallet it is for", async () => {
+  const s = await lookUp(ledger({}), claim);
+  assert.equal(s.state, "ready");
+  assert.equal(s.owner, investor.publicKey());
+});
+test("already added", async () => {
+  const s = await lookUp(ledger({ installed: [{ issuer: claim.issuer, signature: claim.signature, data: claim.data }] }), claim);
+  assert.equal(s.state, "added");
+});
+test("an older link does not offer to replace a newer claim", async () => {
+  const s = await lookUp(ledger({ installed: [{ issuer: claim.issuer, signature: otherSignature, data: until(0x80000000) }] }), claim);
+  assert.equal(s.state, "newer");
+  assert.equal(s.validUntil.getTime(), 0x80000000 * 1000);
+});
+test("a renewal is offered while the old claim is still there", async () => {
+  const s = await lookUp(ledger({ installed: [{ issuer: claim.issuer, signature: otherSignature, data: until(0x60000000) }] }), claim);
+  assert.equal(s.state, "ready");
+});
+test("a claim from some other company is ignored", async () => {
+  const s = await lookUp(ledger({ installed: [{ issuer: claim.identity, signature: otherSignature, data: until(0x80000000) }] }), claim);
+  assert.equal(s.state, "ready");
+});
+for (const [error, state] of [
+  ["HostError: Error(Contract, #7003)", "expired"],
+  ["HostError: Error(Contract, #7004)", "cancelled"],
+  ["HostError: Error(Contract, #7002)", "invalid"],
+  ["HostError: Error(Crypto, InvalidInput)", "invalid"],
+]) {
+  test(`${error} is shown as ${state}`, async () => {
+    const s = await lookUp(ledger({ valid: () => error }), claim);
+    assert.equal(s.state, state);
+  });
+}
+test("a network problem is not reported as a bad link", async () => {
+  await assert.rejects(lookUp(ledger({ valid: () => "connection reset by peer" }), claim), /connection reset/);
+});

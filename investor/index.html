@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://soroban-testnet.stellar.org; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Add your verification · Holderpass</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <p class="brand">Holderpass <span>testnet</span></p>
+  <div class="card">
+    <h1 id="title">Checking your link…</h1>
+    <p id="text"></p>
+    <dl id="facts" hidden>
+      <dt>For wallet</dt><dd id="wallet"></dd>
+      <dt>Valid until</dt><dd id="until"></dd>
+      <dt>Issuer contract</dt><dd id="issuer"></dd>
+    </dl>
+    <button id="add" hidden>Add with Freighter</button>
+    <p id="progress" role="status" hidden></p>
+    <p id="problem" role="alert" hidden></p>
+    <p id="receipt" hidden><a target="_blank" rel="noreferrer">See it on Stellar</a></p>
+    <p id="note" hidden>This doesn’t move any money. You pay a small network fee in XLM, and Freighter shows it to you before you approve. Your name and documents are not in this link.</p>
+  </div>
+  <noscript><p class="card">This page needs JavaScript to talk to your wallet.</p></noscript>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
