@@ -1,0 +1,103 @@
+name: Release
+
+# Pushing a tag like v0.1.0 builds everything, tries the binaries on each
+# system, and leaves a draft release for a person to read and publish.
+# Run it by hand from the Actions tab to do all of that except the release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - name: Build the command for each system
+        env:
+          VERSION: ${{ github.ref_name }}
+          CGO_ENABLED: "0"
+        run: |
+          mkdir dist
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+            os=${target%/*} arch=${target#*/} work=$(mktemp -d)
+            exe=holderpass
+            [ "$os" = windows ] && exe=holderpass.exe
+            GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "$work/$exe" ./cmd/holderpass
+            cp LICENSE "$work/"
+            name=holderpass_${VERSION}_${os}_${arch}
+            if [ "$os" = windows ]; then
+              (cd "$work" && zip -q "$GITHUB_WORKSPACE/dist/$name.zip" "$exe" LICENSE)
+            else
+              tar -czf "dist/$name.tar.gz" -C "$work" "$exe" LICENSE
+            fi
+          done
+      - name: Add the Soroban wasm target
+        run: rustup target add wasm32v1-none
+      - uses: stellar/stellar-cli@f2a7b74175c34585f3b30a1abf42a2d41cbcc390 # v30.0.1
+        with:
+          version: 30.0.1
+      - name: Build the issuer contract
+        run: |
+          (cd contracts/issuer && stellar contract build)
+          cp contracts/issuer/target/wasm32v1-none/release/holderpass_issuer.wasm dist/
+          (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, file: linux_amd64.tar.gz }
+          - { runner: macos-latest, file: darwin_arm64.tar.gz }
+          - { runner: windows-latest, file: windows_amd64.zip }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Unpack it and run it
+        shell: bash
+        env:
+          VERSION: ${{ github.ref_name }}
+          FILE: dist/holderpass_${{ github.ref_name }}_${{ matrix.file }}
+        run: |
+          mkdir out
+          case "$FILE" in
+            *.zip) unzip -q "$FILE" -d out; bin=out/holderpass.exe ;;
+            *) tar -xzf "$FILE" -C out; bin=out/holderpass ;;
+          esac
+          got=$("$bin" version | tr -d '\r')
+          echo "it says: $got"
+          test "$got" = "$VERSION"
+
+  draft:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: try
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: gh release create "$VERSION" dist/* --repo "$REPO" --draft --verify-tag --title "Holderpass $VERSION"
