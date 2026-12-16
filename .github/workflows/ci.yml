@@ -45,3 +45,19 @@ jobs:
           version: 30.0.1
       - name: build wasm
         run: stellar contract build
+
+  investor-page:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: investor
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: investor/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
