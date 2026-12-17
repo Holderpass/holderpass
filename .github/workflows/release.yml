@@ -77,7 +77,7 @@ jobs:
         run: |
           mkdir out
           case "$FILE" in
-            *.zip) unzip -q "$FILE" -d out; bin=out/holderpass.exe ;;
+            *.zip) 7z x -y -oout "$FILE" >/dev/null; bin=out/holderpass.exe ;;
             *) tar -xzf "$FILE" -C out; bin=out/holderpass ;;
           esac
           got=$("$bin" version | tr -d '\r')
