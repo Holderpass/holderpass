@@ -19,19 +19,22 @@ What's coming next is in the [roadmap](ROADMAP.md).
 
 ## Run the issuer's screen
 
-One binary, no database, nothing hosted by us. You need [Go](https://go.dev/dl/) to install it and [stellar-cli](https://developers.stellar.org/docs/tools/cli) to set up the contract.
+One binary, no database, nothing hosted by us. From the [latest release](https://github.com/Holderpass/holderpass/releases/latest), download:
+
+- `holderpass` for Windows, macOS or Linux, and unpack it
+- `holderpass_issuer.wasm`, the compiled issuer contract
+
+You also need [stellar-cli](https://developers.stellar.org/docs/tools/cli) to set the contract up. You don't need Go or Rust. (The downloads aren't code-signed yet, so Windows and macOS will ask you to confirm the first time.)
 
 **1. Deploy the issuer contract, once.** `owner` is the key that controls it; keep that one off the server.
 
 ```sh
-git clone https://github.com/Holderpass/holderpass.git
-cd holderpass/contracts/issuer
-stellar contract build
-
 stellar contract deploy --network testnet --source owner \
-  --wasm target/wasm32v1-none/release/holderpass_issuer.wasm \
+  --wasm holderpass_issuer.wasm \
   -- --owner $(stellar keys address owner)
 ```
+
+To build the contract yourself instead, run `stellar contract build` in [`contracts/issuer`](contracts/issuer).
 
 **2. Say which keys may do what.** The token's claim-topics-and-issuers contract (the `--registry` below) must already trust the new issuer for the topic.
 
@@ -47,11 +50,9 @@ stellar contract invoke --network testnet --source owner --id <issuer> \
   -- set_canceller --canceller $(stellar keys address canceller)
 ```
 
-**3. Run it.**
+**3. Run it.** (If you have Go, `go install github.com/holderpass/holderpass/cmd/holderpass@latest` works instead of the download.)
 
 ```sh
-go install github.com/holderpass/holderpass/cmd/holderpass@main
-
 export HOLDERPASS_SIGNING_KEY=$(stellar keys secret signer)
 export HOLDERPASS_CANCELLER_KEY=$(stellar keys secret canceller)   # leave unset to turn cancelling off
 export HOLDERPASS_ADMIN_PASSWORD="16 characters or more"
@@ -84,7 +85,7 @@ Approving a holder signs their claim. On OpenZeppelin's identity contract only t
 
 ## The investor's page
 
-<img src="docs/investor-page.jpg" alt="The investor page: You've been verified, with the wallet it is for, the expiry date, and one button: Add with Freighter" width="600">
+<img src="docs/investor-page.jpg" alt="The investor page: You've been verified, with the wallet it is for, the expiry date, and one button: Add with Varial (Freighter)" width="600">
 
 An investor shouldn't need a terminal to finish KYC. `investor/` is a static page: they open the link from your screen, press one button, approve in Varial (the wallet formerly called Freighter), and they can hold the token. On testnet, with the real extension: [the investor adds their claim](https://stellar.expert/explorer/testnet/tx/2d83905b4d8692be684895533c7396fdf4e75d88938fff33cfa57ba71adf5fe3), then [OpenZeppelin's token lets them receive it](https://stellar.expert/explorer/testnet/tx/0f49d4650167e95f212939d049443f0fad455e2c9332cadce8dff8290573e42e).
 
@@ -170,8 +171,6 @@ Run it yourself (needs Go, Rust with `wasm32v1-none`, and [stellar-cli](https://
 ## Sign a claim
 
 ```sh
-go install github.com/holderpass/holderpass/cmd/holderpass@main
-
 export HOLDERPASS_SIGNING_KEY=S...   # a key your claim issuer contract allows
 
 holderpass sign \
@@ -196,6 +195,10 @@ From Go, use the [`claim`](claim/claim.go) package directly.
 ## What Holderpass does not do
 
 It does not perform KYC and does not store identity documents. It signs a decision that a person or a KYC provider has already made. Claims live on a public ledger, so no personal data belongs in them.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has how to run the tests and send a change. For security problems, see [SECURITY.md](SECURITY.md).
 
 ## Licence
 
