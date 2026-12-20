@@ -1,0 +1,135 @@
+# Architecture
+
+Written 20 December 2026 from the code as built. A one-page version of the decisions an agent must
+not break is [`ARCHITECTURE_ESSENTIALS.md`](ARCHITECTURE_ESSENTIALS.md). The folders are in
+[`project_structure.md`](project_structure.md). What the product must do is in [`PRD.md`](PRD.md).
+
+## 1. The rule that shapes everything
+
+The token's contracts, not Holderpass, decide who may hold. Holderpass signs a claim and keeps a
+list; the chain is the only source of truth about whether a holder is verified, and the screen
+re-reads it every time.
+
+| Part | Does | Never does |
+|---|---|---|
+| **OpenZeppelin's contracts** | check a holder's claims on every transfer | trust Holderpass's list |
+| **Issuer contract** (`contracts/issuer`) | accepts claims from allowed keys, refuses expired, cancelled or wrong-topic ones | hold tokens or move money |
+| **Signing key** | signs claims | cancel anybody |
+| **Cancel key** | cancels one holder | approve, restore, change keys |
+| **Owner key** | allows or removes signing keys, restores holders, names the cancel key | live on the server |
+| **Issuer's screen** (`holderpass serve`) | signs, keeps the holder list, shows status from the chain | decide whether KYC passed; store documents or names |
+| **Investor page** | builds one `add_claim` call and has the holder's wallet sign it | sign anything else; send the claim to any server |
+
+## 2. Tech stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| Command and service | Go 1.25, `go-stellar-sdk`, standard library HTTP and `html/template` | one binary the issuer downloads and runs; no install step |
+| Issuer contract | Rust, `soroban-sdk 28`, `stellar-tokens`, `stellar-access` and `stellar-macros` pinned to 0.8.0 | reuses OpenZeppelin's own claim helpers, so verification matches theirs |
+| Investor page | plain JavaScript, `@stellar/stellar-sdk 17`, `@stellar/freighter-api 6`, bundled by esbuild | wallets only run in a browser; no framework needed for one screen |
+| Tests | `go test -race`, `cargo test`, `node --test` | no extra tools |
+| Format vectors | a small Rust program (`testdata/oz-vectors`) that prints OpenZeppelin's own answers | the Go tests compare against the real implementation, not our reading of it |
+| CI | GitHub Actions: gofmt, vet, `go mod tidy -diff`, tests; contract fmt, clippy, tests, wasm build; page tests and build | actions pinned to commit SHAs |
+| Hosting | none for us. The page is on GitHub Pages; the issuer runs the binary themselves | zero cost |
+
+## 3. System overview
+
+```mermaid
+flowchart LR
+  A[Issuer, in a browser] -->|password| S[holderpass serve, on the issuer's machine]
+  S -->|reads and cancels| R[Stellar RPC]
+  S -->|signs claims| H[(holders.json)]
+  S -->|link with the claim after #| I[Investor page, static]
+  I -->|add_claim, signed by the holder's wallet| R
+  R --> C[Issuer contract]
+  R --> D[Holder's identity contract]
+  T[OpenZeppelin token] -->|asks| V[Identity verifier] --> D --> C
+```
+
+There is no Holderpass server. The only thing we host is a static page.
+
+## 4. The claim
+
+- **Data:** 8 bytes created-at, 8 bytes valid-until (Unix seconds, big-endian), then an optional payload. We never put a payload in.
+- **Message signed:** `0x01` || network id || issuer contract (XDR) || identity (XDR) || topic (4 bytes) || nonce (4 bytes) || data. This is OpenZeppelin's `build_claim_message`. It is identical in `stellar-tokens` 0.7.2, 0.8.0 and 0.9.0-rc.1.
+- **Signature data:** 32-byte public key then 64-byte Ed25519 signature, scheme number 101.
+- **Nonce:** read from the issuer contract. Cancelling moves it on, which is why a claim signed before a cancellation stays dead after a restore.
+
+## 5. The issuer contract
+
+| Function | Who signs | Effect |
+|---|---|---|
+| `allow_key`, `remove_key` | owner | which key may sign for which topic; removing a key invalidates every claim it signed |
+| `set_canceller`, `remove_canceller` | owner | names the cancel-only key |
+| `cancel(identity, topic, operator)` | owner or canceller | one holder's claims for that topic stop verifying now |
+| `restore(identity, topic)` | owner | lets a new claim verify; old ones stay dead |
+| `is_claim_valid` | none (called by OpenZeppelin) | panics unless: scheme 101, not cancelled, key allowed, not expired, signature verifies |
+| `is_cancelled`, `nonce`, `canceller`, `is_key_allowed` | none | reads |
+
+Errors are 7001 to 7007. A cancelled holder is a persistent entry whose lifetime is extended to
+about 120 days when it is set (and only then: reads do not extend it). Soroban archives a
+persistent entry whose lifetime runs out. By Soroban's rules a check that needs an archived entry
+fails instead of answering, so a transfer by that holder would revert, not pass; this has not been
+tried here (roadmap 1.6). Claims signed before the cancellation stay dead regardless, because
+cancelling moves the nonce on.
+
+## 6. The issuer's service
+
+- **`chain`** is the only code that talks to Stellar RPC. Reads are simulated and never submitted. A cancellation is simulated, then checked, then signed: the service refuses unless the RPC server asked for exactly one permission, for exactly that call, with no sub-calls, and a resource fee under 5 XLM.
+- **`desk`** is the logic. For each holder it asks: cancelled? which claim is installed? is it valid? is a newer one signed here that they have not added? Status (in order of urgency): unknown, locked out, waiting for holder, renewal waiting, renew soon, active, cancelled. It keeps `holders.json`, written atomically.
+- **`web`** renders the pages, with a login, `SameSite=Strict` session cookies, cross-origin protection, a strict content security policy and a 16 kB request limit.
+- **`cmd/holderpass`** reads settings and starts it. Keys come only from the environment.
+
+## 7. The investor page
+
+- `claim.js` has everything about a claim and no page code. `freighter.js` connects the wallet. `main.js` is the screen.
+- The link's data is in the part after `#`. `parseLink` refuses anything incomplete.
+- `lookUp` asks the chain where the claim stands, with no wallet.
+- `addClaim` builds the call, simulates it, and calls `checkBeforeSigning`: same source account, fee under 5 XLM, one operation, the exact function and arguments, exactly one permission for exactly that call, no sub-invocations. It then refuses if the wallet returns a different transaction from the one it built.
+
+## 8. Architecture decisions
+
+| Decision | Reason | Cost |
+|---|---|---|
+| One repository for the contract, service, page and package | they share test fixtures and versions; one release carries all of it | a contributor sees four languages |
+| Go for the service, JavaScript only where a browser requires it | one downloadable binary; the issuer needs no toolchain | the signing format exists in Go and in the contract's Rust, with no JavaScript copy |
+| Reuse OpenZeppelin's helpers in the contract | the check cannot drift from theirs | tied to their versions |
+| No database, one JSON file | one issuer, hundreds of holders at most | lost updates with two processes; no history across machines |
+| The chain is the source of truth | the screen cannot say someone is verified when they are not | every page load is network calls |
+| Link carries the claim after `#` | the web server never sees it | anyone who sees the link learns the holder was approved |
+| A cancel-only key | a key that lives on a server must not be able to approve | one more key to manage |
+| Refuse to sign anything unexpected | the RPC server and a link are both outside input | some honest transactions are refused |
+
+## 9. Security
+
+Keys come from the environment and are never written to logs, errors, links or files. Flag-parse
+errors do not quote the value, because it could be a secret. The session cookie is HTTP-only and
+`SameSite=Strict`; login uses a constant-time comparison and a delay; pages are never cached.
+The service listens on `127.0.0.1` and says so loudly if told otherwise. It has not been
+independently reviewed.
+
+## 10. Hard questions
+
+### What do you think would break?
+
+- **Lost updates** if two `holderpass serve` processes use one `holders.json` (checked 20 Dec 2026: both succeed, one holder remains).
+- **Slow or rate-limited pages** because every holder costs several RPC calls per page load, with no cache, and a holder with many claims costs one more call each.
+- **The 30-day renewal window** is longer than a short claim, so a 30-day claim shows "Renew" immediately.
+- **The contract against newer OpenZeppelin releases.** It is pinned to 0.8.0 with `soroban-sdk 28`, while the SDK and CLI have moved on (CI uses `stellar-cli 30.0.1`).
+- **An archived identity contract** has been tried on the investor page but not on the screen.
+- **Browser wallets change.** The page depends on one extension's API and name.
+
+### What edge cases are we missing?
+
+Recovery of a lost holder wallet, key rotation without re-approving everybody, several topics
+per holder, smart-wallet (C-address) owners, two issuers trusted for one topic, clock differences
+between the issuer's machine and the ledger, bulk approval, and a holder file that grows large.
+
+### What is overengineered?
+
+- Mainnet support in the command, untested and described as unsafe.
+- A self-hosting path for the investor page that nobody has asked for.
+- Two testnet scripts that each take up to an hour on a first run. They are the evidence, so they stay.
+
+Not overengineered although it looks heavy: the format vectors from OpenZeppelin's own code, the
+pre-signing checks on both the service and the page, and the "never guess" status.
