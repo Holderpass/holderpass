@@ -1,0 +1,48 @@
+# Limitations
+
+What Holderpass does not do, and what it does not prove. Written 20 December 2026. If you are
+deciding whether to rely on it, read this before the README.
+
+## What has and has not been checked
+
+| Claim | Evidence | Not shown |
+|---|---|---|
+| Our claims are byte-identical to OpenZeppelin's | 9 vectors printed by OpenZeppelin's own code, and `scripts/check-against-openzeppelin.sh` against a deployed OpenZeppelin issuer on testnet | `stellar-tokens` versions other than 0.8.0 (the signed message is the same in 0.7.2 and 0.9.0-rc.1 when read from source, but nothing was run against them) |
+| Cancelling blocks one holder and not others | `scripts/check-cancel-on-a-real-token.sh`, on OpenZeppelin's unmodified token on testnet | the same on a token that is not OpenZeppelin's |
+| The investor page adds a claim with a real wallet | tried once with the Freighter extension (now Varial) on testnet | any other wallet, phones, smart wallets |
+| The screen's statuses are right | a table of 15 situations against a fake chain, and the real chain in the testnet scripts | long holder lists, an archived identity contract |
+| It is secure | strict headers, constant-time login, refusal tests | **no independent review. No audit.** |
+
+## Product limits
+
+- **Testnet only.** The command can be pointed at mainnet and the README says not to.
+- **SEP-57 is a Draft** and OpenZeppelin's contracts are still changing. A release of either can break Holderpass.
+- **Pinned to OpenZeppelin `stellar-tokens` 0.8.0.** A token on 0.9 has not been tried.
+- **One issuer, one network, one file.** `holders.json` holds everything and is bound to one issuer contract.
+- **One process only.** Two copies running against the same file lose updates (checked: both reported success, one holder remained).
+- **One password.** There are no accounts, roles or record of who approved whom.
+- **The investor needs a G-address wallet,** and today that means one browser extension, Varial (formerly Freighter), on a computer. Smart-wallet (C-address) identities are refused.
+- **Only the first claim from this issuer on an identity is read** for a topic. An identity holding several claims from this issuer for one topic shows only the first.
+- **One RPC call or more per holder per page load.** A holder with many claims on their identity costs one call per claim. There is no cache and no limit on what a slow server can cost.
+- **A claim of 30 days or less always shows "Renew soon"**, because the renewal window is 30 days.
+- **The cancelled flag is extended once, when it is set** (to about 120 days), not when it is read. What happens when it is archived has not been tried; by Soroban's rules a check that needs it should fail, not pass. Claims signed before the cancellation stay dead either way. Tracked as roadmap 1.6.
+- **Rotating the signing key means re-approving everybody.**
+- **No recovery path** for a holder who loses their wallet.
+- **No "hold".** A holder is active or cancelled.
+- **Sessions are lost when the service restarts,** and there is no login rate limit or lockout (a delay of 300 ms per attempt only).
+- **No notifications.** An issuer finds out who needs chasing by opening the screen.
+
+## What Holderpass cannot do
+
+- It cannot tell whether someone passed KYC. The issuer decides.
+- It cannot take a claim back from a holder's identity contract. Cancelling makes the token refuse it.
+- It cannot stop a second trusted issuer's claim for the same topic from verifying.
+- It cannot protect a leaked signing key. The cancel-only key limits the damage of a leaked server key only if the signing key was kept somewhere else.
+- It cannot make an RPC server tell the truth. A server that lies about a holder's status is trusted for what the screen shows; the token's contracts still enforce the real state.
+- It cannot hide that a holder was approved: the claim is on the holder's identity contract on a public chain, and the link that carries it reveals the approval to whoever sees it.
+
+## Evidence and use
+
+- **No issuer, investor or integrator has used Holderpass or asked for it.** The need is inferred from OpenZeppelin's own guide and from other projects that wrote their own signing.
+- No version of the issuer contract has had an independent review.
+- The cancel scripts take up to an hour on a first run and are not part of CI.
