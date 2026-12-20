@@ -27,7 +27,7 @@ Documents, checks and housekeeping. Nothing here changes behaviour.
 - [ ] 0.4 Issue forms (bug, feature, question) and a pull request template that asks about this file (S)
 - [ ] 0.5 CODEOWNERS (S)
 - [ ] 0.6 Dependabot for Go modules, npm, Cargo and the GitHub Actions pins. Its pull requests will not touch this file, so decide how the roadmap check treats them (S)
-- [ ] 0.7 README: link the documents, show the roadmap rule in CONTRIBUTING (S)
+- [x] 0.7 README: link the documents, show the roadmap rule in CONTRIBUTING (S, 2026-12-20)
 - [ ] 0.8 Remove the old `../claims/test/` leftovers from the author's machine so nobody confuses them with the repository (S, local only)
 
 ## Phase 1: the screen tells the truth under load and under accident
@@ -151,4 +151,4 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
-| 2026-12-20 | Rewritten into phases; 0.1 to 0.3 done. Earlier content (Works today / Next / Later / Not planned) is folded in and the sketches kept |
+| 2026-12-20 | Rewritten into phases; 0.1 to 0.3 and 0.7 done. Earlier content (Works today / Next / Later / Not planned) is folded in and the sketches kept |
