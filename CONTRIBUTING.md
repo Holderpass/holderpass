@@ -38,6 +38,8 @@ If you changed how claims are signed, verified or cancelled, also run the two sc
 
 - For anything bigger than a small fix, open an issue first so we can agree on the approach before you spend time on it. The [roadmap](ROADMAP.md) shows where the project is going.
 - Keep a pull request to one thing.
+- Update [ROADMAP.md](ROADMAP.md) in the same pull request: tick what you finished, add what you found. If the change touches no roadmap item, put `Roadmap: none - <reason>` on a line of its own in a commit message. CI checks this.
+- If you add, move or remove a file, update [docs/project_structure.md](docs/project_structure.md). If you change a design decision, update [docs/ARCHITECTURE_ESSENTIALS.md](docs/ARCHITECTURE_ESSENTIALS.md).
 - A bug fix comes with a test that fails without the fix.
 - Say how you checked it. For anything on a screen, add a screenshot.
 - Use plain language in anything an issuer or an investor will read. Most of them don't know what Soroban is.

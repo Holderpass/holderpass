@@ -196,9 +196,20 @@ From Go, use the [`claim`](claim/claim.go) package directly.
 
 It does not perform KYC and does not store identity documents. It signs a decision that a person or a KYC provider has already made. Claims live on a public ledger, so no personal data belongs in them.
 
+## Documentation
+
+| | |
+|---|---|
+| [PRD](docs/PRD.md) | what it is for, who for, and what is built and not |
+| [Architecture](docs/ARCHITECTURE.md) and [essentials](docs/ARCHITECTURE_ESSENTIALS.md) | how it works, and the decisions not to break |
+| [Project structure](docs/project_structure.md) | where every file lives and where a new one goes |
+| [Limitations](docs/LIMITATIONS.md) and [threat model](docs/THREAT_MODEL.md) | what has and has not been checked, and who could attack what |
+| [Roadmap](ROADMAP.md) | all the work that remains, by phase |
+| [Issue plan](docs/ISSUE_PLAN.md) | how the remaining work is cut into small tasks |
+
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has how to run the tests and send a change. For security problems, see [SECURITY.md](SECURITY.md).
+[CONTRIBUTING.md](CONTRIBUTING.md) has how to run the tests and send a change. Every change updates [ROADMAP.md](ROADMAP.md) (or says why not in a commit message). For security problems, see [SECURITY.md](SECURITY.md).
 
 ## Licence
 
