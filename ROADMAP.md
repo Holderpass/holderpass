@@ -1,20 +1,60 @@
 # Roadmap
 
-Where Holderpass is going. It grows as people use it and as OpenZeppelin's contracts change, so the order will move.
+Everything that remains before Holderpass can be called finished for what it sets out to do, in
+order. Sizes: **S** (an hour or two), **M** (a day), **L** (several days). `[x]` means done and dated.
 
-There are no dates here, and nothing under Next or Later is built yet. The screens below are sketches of what we have in mind.
+**Every contribution updates this file** (see [`CLAUDE.md`](CLAUDE.md)): tick what you finished, add
+what you discovered, move what you deferred. A change that touches no item says why in a commit
+message: `Roadmap: none - <reason>`. CI checks it.
 
-## Works today
+The rest of the documentation: [`PRD`](docs/PRD.md), [`ARCHITECTURE`](docs/ARCHITECTURE.md),
+[`ESSENTIALS`](docs/ARCHITECTURE_ESSENTIALS.md), [`structure`](docs/project_structure.md),
+[`LIMITATIONS`](docs/LIMITATIONS.md), [`THREAT_MODEL`](docs/THREAT_MODEL.md).
 
-- An issuer approves a holder, sees who needs chasing, renews and cancels
-- An investor opens a link and adds their verification with Varial (formerly Freighter)
-- OpenZeppelin's token enforces all of it on testnet
+## Where it stands (20 December 2026)
 
-## Next
+Built, tested, and run on testnet: signing in OpenZeppelin's exact format, the issuer contract with
+cancel and restore, the issuer's screen, the investor page, tagged releases. Not built: anything
+under the phases below. Testnet only, unaudited, no outside user yet.
 
-### More wallets, and phones
+## Phase 0: the project is easy to enter
 
-Today the investor needs Varial (formerly Freighter) on a computer. Most people will open a link on their phone, with whichever wallet they already have.
+Documents, checks and housekeeping. Nothing here changes behaviour.
+
+- [x] 0.1 PRD, architecture, essentials, project structure, limitations, threat model (S, 2026-12-20)
+- [x] 0.2 AGENTS.md and CLAUDE.md, including the rule that every contribution updates this file (S, 2026-12-20)
+- [x] 0.3 CI fails when a change neither updates this file nor says why (S, 2026-12-20)
+- [ ] 0.4 Issue forms (bug, feature, question) and a pull request template that asks about this file (S)
+- [ ] 0.5 CODEOWNERS (S)
+- [ ] 0.6 Dependabot for Go modules, npm, Cargo and the GitHub Actions pins. Its pull requests will not touch this file, so decide how the roadmap check treats them (S)
+- [ ] 0.7 README: link the documents, show the roadmap rule in CONTRIBUTING (S)
+- [ ] 0.8 Remove the old `../claims/test/` leftovers from the author's machine so nobody confuses them with the repository (S, local only)
+
+## Phase 1: the screen tells the truth under load and under accident
+
+Problems found by reading the code and trying it, all described in [`LIMITATIONS`](docs/LIMITATIONS.md).
+
+- [ ] 1.1 Two processes on one `holders.json` lose updates. Take a lock file for the life of the process and refuse to start if it is held (M)
+- [ ] 1.2 A claim valid for 30 days or less shows "Renew soon" as soon as it is added. Make the renewal window the smaller of 30 days and a third of the claim's length, and test it (S)
+- [ ] 1.3 Status costs several RPC calls per holder per page load. Cache a status for a short time and cap the calls one page may make (M)
+- [ ] 1.4 A holder with thousands of claims costs one call each. Stop after a fixed number and say so on the screen (S)
+- [ ] 1.5 Show a holder whose identity contract has been archived by the network as such, with what to do (M)
+- [ ] 1.6 Find out what happens to the cancelled flag after months untouched, with a test that moves the ledger forward past its lifetime. It is extended to about 120 days when set and not when read. Expected: a check that needs the archived entry fails rather than passes, and claims signed before the cancellation stay dead because the nonce moved. Prove it, and extend the flag when it is read if that is what it takes (M)
+- [ ] 1.7 Limit failed logins (for example five a minute) and test it (S)
+- [ ] 1.8 Mark the session cookie `Secure` when the service is told it sits behind a proxy that speaks TLS (S)
+- [ ] 1.9 Ignore a mainnet setting in `holderpass serve` until Phase 7, or make it fail with a clear message (S)
+
+## Phase 2: it keeps working when OpenZeppelin moves
+
+- [ ] 2.1 Build and run the contract tests against OpenZeppelin 0.9 once it is stable, and note any change (M)
+- [ ] 2.2 Run `scripts/check-against-openzeppelin.sh` against the 0.9 example issuer (M)
+- [ ] 2.3 Run the nightly or weekly check from CI so a break in the pinned versions is seen (L)
+- [ ] 2.4 Read the issuer's claim in more than one topic and show them together on the screen (M)
+- [ ] 2.5 Check against BootNode's identity registry, which accepts claims signed by an outside issuer (M)
+
+## Phase 3: the investor can finish on a phone
+
+Today the investor needs Varial (formerly Freighter) on a computer.
 
 ```text
 ┌──────────────────────────────┐
@@ -34,9 +74,14 @@ Today the investor needs Varial (formerly Freighter) on a computer. Most people 
 
 The page must keep its one rule with every wallet: it only opens a wallet for that exact `add_claim` call.
 
-### Renewal reminders
+- [ ] 3.1 Put the wallet behind one small interface so a second wallet is one new file (M)
+- [ ] 3.2 A second wallet, with the same refusal tests (L)
+- [ ] 3.3 A link that works when opened on a phone and handed to a desktop, for example as a QR code on the issuer's screen (M)
+- [ ] 3.4 Smart-wallet (C-address) identities, or a clearer message than "not supported" (L)
 
-Today an issuer has to open the screen to notice a claim is running out. It should come to them.
+## Phase 4: running it every week
+
+- [ ] 4.1 Renewal reminders to the issuer (M). The reminder says who, and never names a holder
 
 ```text
 From:    holderpass
@@ -49,11 +94,25 @@ Subject: 3 holders need you this week
 Open the screen: https://kyc.example.com
 ```
 
-## Later
+- [ ] 4.2 Put a holder on hold without cancelling (L). Needs a contract change and both testnet scripts
+- [ ] 4.3 Approve or renew several holders at once (M)
+- [ ] 4.4 Guidance and a command for rotating the signing key (M)
+- [ ] 4.5 What an issuer does when a holder loses their wallet (S, a guide first)
+- [ ] 4.6 Back up and restore `holders.json` (S)
 
-### KYC provider integrations
+## Phase 5: proof anyone can repeat
 
-Today a person presses Approve. An issuer who already pays a KYC provider shouldn't have to copy the result over by hand.
+- [ ] 5.1 One command that runs the whole story on testnet with throwaway accounts and prints what happened (M)
+- [ ] 5.2 A short recording of the issuer's screen and the investor page (S, made by the maintainer)
+- [ ] 5.3 The two testnet scripts run in CI on a schedule (L)
+- [ ] 5.4 Publish the test counts and what each proves in the README, generated so they cannot go stale (S)
+
+## Phase 6: for teams
+
+- [ ] 6.1 Who approved and who cancelled, with a reason (L)
+- [ ] 6.2 Accounts instead of one shared password (L)
+- [ ] 6.3 A real database in place of `holders.json`, with a way to move over (L)
+- [ ] 6.4 KYC provider integrations: the provider suggests and a person decides. No documents or names pass through Holderpass (L)
 
 ```text
 ┌───────────────────────────────────────────┐
@@ -67,48 +126,29 @@ Today a person presses Approve. An issuer who already pays a KYC provider should
 └───────────────────────────────────────────┘
 ```
 
-The provider suggests and a person decides. No documents or names pass through Holderpass.
+## Phase 7: mainnet
 
-### Team accounts
+Only when everything above that is marked needed has been done and a real issuer asks for it.
 
-Today there is one password. A compliance team needs to know who approved whom.
+- [ ] 7.1 An independent security review of the issuer contract (L, needs money and the owner's decision)
+- [ ] 7.2 Signing keys in a hardware wallet or a KMS instead of an environment variable (L)
+- [ ] 7.3 The investor page tested with every wallet it lists (M)
+- [ ] 7.4 Signed release binaries (M)
+- [ ] 7.5 A docs site, once there is more than one way to run it (M)
 
-```text
-customer 118   History
+## Waits for a real need
 
-  16 Dec 2026  Approved for 365 days      Amara
-  16 Dec 2026  Added by the holder
-   3 Mar 2027  Cancelled                  Tunde
-               "Matched a sanctions list"
-```
-
-This is also the point where the single `holders.json` file becomes a real database.
-
-### Mainnet
-
-The same product with real assets. Before this is switched on:
-
-- the issuer contract has had an independent security review
-- signing keys can live in a hardware wallet or a KMS instead of an environment variable
-- the investor page has been tested with every wallet it lists
-
-### More control in the issuer contract
-
-Cancelling is all or nothing today. Sometimes an issuer only wants to stop somebody while they look into it.
-
-```text
-customer 204   Active
-
-  [ Put on hold ]   They can't trade until you release them.
-  [ Cancel ]        They can't trade again unless the owner restores them.
-```
-
-### A docs site
-
-The README is enough for now. Once there is more than one way to run Holderpass, the guides move to their own site: running it, hosting the investor page, key management, upgrading.
+Not on the list because nobody has hit the problem: hosting for issuers, a mobile app, other
+networks, other signature schemes, putting anything beyond the expiry into a claim.
 
 ## Not planned
 
 - Doing KYC ourselves. Holderpass carries a decision that an issuer has made.
 - Putting names, documents or any other personal data on chain.
 - Holding issuers' keys for them.
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-20 | Rewritten into phases; 0.1 to 0.3 done. Earlier content (Works today / Next / Later / Not planned) is folded in and the sketches kept |
