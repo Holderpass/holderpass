@@ -1,0 +1,55 @@
+# Architecture essentials
+
+The decisions that must not be broken by a change. Full reasoning is in
+[`ARCHITECTURE.md`](ARCHITECTURE.md). Update this file in the same change as any decision here.
+
+## Roles (never swap them)
+
+- **OpenZeppelin's contracts** decide who may hold a token. **The issuer contract** says whether a claim is acceptable. **Holderpass** signs claims and keeps a list; it is never the authority.
+- **Signing key** signs. **Cancel key** cancels, only. **Owner key** manages keys and restores, and never lives on the server.
+- **Issuer's screen** reads the chain for status. **Investor page** builds and checks one call.
+
+## Stack
+
+Go 1.25 (`claim`, `internal/chain`, `internal/desk`, `internal/web`, `cmd/holderpass`) | Rust, `soroban-sdk 28`, `stellar-tokens`/`stellar-access`/`stellar-macros` pinned to `=0.8.0` (`contracts/issuer`) | plain JavaScript, `@stellar/stellar-sdk 17`, `@stellar/freighter-api 6`, esbuild (`investor/`) | GitHub Actions, actions pinned to commit SHAs.
+
+## Invariants
+
+1. **Byte-identical to OpenZeppelin.** `claim` must match `build_claim_message`, `encode_claim_data_expiration` and the identifier format. A new or changed format needs a vector produced by OpenZeppelin's own code in `testdata/oz-vectors` first.
+2. **The chain is the source of truth.** A holder's status is read from the chain every time. `holders.json` remembers what we signed, never who is verified.
+3. **Never guess.** If the network does not answer, the status is "Could not check", never "Active". A read that fails is an error, never "false".
+4. **A claim is signed only after the issuer contract confirms it would accept it** (`Issue` asks `is_claim_valid` first). Nothing is stored otherwise.
+5. **No personal data** on chain, in a claim payload, in a link, in a log, or in `holders.json`. The reference field is for a number.
+6. **Secrets stay in the environment.** Keys and the password never go into logs, errors, links, files or flag-parse messages (flag errors never quote the value).
+7. **The service signs only what it expects.** Before signing a cancellation it checks exactly one permission, for exactly that call, no sub-calls, fee under 5 XLM.
+8. **The investor page opens a wallet for exactly one call:** `add_claim` on the identity in the link, with exactly the claim in the link, one permission, no sub-invocations, same source account, fee under 5 XLM. Anything wider is a vulnerability. Every refusal has a test.
+9. **The link carries the claim after `#`,** which browsers do not send to the server hosting the page. Never move it into the path or query.
+10. **The cancel key can only cancel.** It cannot approve, restore, allow keys or name another canceller. Each of these has a refusal test.
+11. **Cancelling moves the nonce on,** so claims signed before a cancellation stay dead after a restore.
+12. **The contract is tested against OpenZeppelin's real token on testnet** (`scripts/check-cancel-on-a-real-token.sh`) whenever claim checking, cancelling or restoring changes.
+13. **Testnet only, unaudited.** The README, the page and the screen say so. No mainnet claim without an independent review.
+14. **`holders.json` is written atomically** (temp file, sync, rename) and is bound to one issuer and network.
+15. **Pinned toolchains and actions.** Do not move `stellar-tokens` or `soroban-sdk` without running both testnet scripts.
+
+## Where things live
+
+| Need | Go to |
+|---|---|
+| a byte format | `claim/claim.go`; vectors in `claim/testdata/vectors.json` from `testdata/oz-vectors` |
+| talking to Stellar | `internal/chain/` only |
+| deciding a holder's status | `internal/desk/` |
+| the issuer's pages | `internal/web/` and `internal/web/pages/` |
+| settings and commands | `cmd/holderpass/` |
+| a contract rule | `contracts/issuer/src/lib.rs` and its tests in `src/test.rs` |
+| what the investor page will sign | `investor/src/claim.js` |
+| proof on testnet | `scripts/check-against-openzeppelin.sh`, `scripts/check-cancel-on-a-real-token.sh` |
+
+## Known limits that shape design
+
+One JSON file, one process. Status costs several RPC calls per holder per page load. Testnet only.
+G-address wallets only. Varial (formerly Freighter) only. Pinned to OpenZeppelin 0.8.0. SEP-57 is a Draft.
+
+## Changing a decision here
+
+State the reason in the pull request, update this file and `ARCHITECTURE.md`, and tick or add the
+item in `ROADMAP.md`.
