@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -130,6 +131,81 @@ func TestWrongPassword(t *testing.T) {
 	rec := b.do("POST", "/login", url.Values{"token": {"guess"}})
 	if rec.Code != http.StatusUnauthorized || len(b.cookies) != 0 {
 		t.Fatalf("status %d, cookies %v", rec.Code, b.cookies)
+	}
+}
+
+// After five wrong passwords in a minute, every login is refused until the
+// minute has passed, even with the right password: answering it would tell a
+// guesser which guess was right.
+func TestTooManyWrongPasswordsWaitAMinute(t *testing.T) {
+	clock := now
+	h, err := New(Config{Desk: &fakeDesk{}, Token: token, Issuer: issuer, Network: "testnet",
+		Now: func() time.Time { return clock }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := &browser{t: t, handler: h}
+	for i := range 5 {
+		if rec := b.do("POST", "/login", url.Values{"token": {"guess"}}); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("wrong password %d: status %d, want 401", i+1, rec.Code)
+		}
+		clock = clock.Add(10 * time.Second)
+	}
+	rec := b.do("POST", "/login", url.Values{"token": {token}})
+	if rec.Code != http.StatusTooManyRequests || len(b.cookies) != 0 {
+		t.Fatalf("the right password after five wrong ones: status %d, cookies %v; want 429 and no session", rec.Code, b.cookies)
+	}
+	if !strings.Contains(rec.Body.String(), "Wait a minute") {
+		t.Fatal("the refusal does not say what to do")
+	}
+
+	// The first wrong password was 50 seconds ago; 11 seconds later it is
+	// out of the window, so one more try is allowed.
+	clock = clock.Add(11 * time.Second)
+	if rec := b.do("POST", "/login", url.Values{"token": {token}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("after the minute: status %d, want to be signed in", rec.Code)
+	}
+}
+
+// Wrong passwords sent all at once are counted before they are checked, so a
+// burst gets no more guesses than the limit.
+func TestABurstOfGuessesIsLimitedToo(t *testing.T) {
+	h := newBrowser(t, &fakeDesk{}, true).handler
+	codes := make(chan int, 20)
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			req := httptest.NewRequest("POST", "/login", strings.NewReader("token=guess"))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			codes <- rec.Code
+		}()
+	}
+	wg.Wait()
+	close(codes)
+	checked := 0
+	for c := range codes {
+		if c == http.StatusUnauthorized {
+			checked++
+		} else if c != http.StatusTooManyRequests {
+			t.Fatalf("unexpected status %d", c)
+		}
+	}
+	if checked != 5 {
+		t.Fatalf("%d of 20 guesses were checked, want 5", checked)
+	}
+}
+
+// Signing in successfully does not use up the allowance.
+func TestRightPasswordsDoNotCount(t *testing.T) {
+	b := newBrowser(t, &fakeDesk{}, true)
+	for i := range 10 {
+		if rec := b.do("POST", "/login", url.Values{"token": {token}}); rec.Code != http.StatusSeeOther {
+			t.Fatalf("sign-in %d: status %d", i+1, rec.Code)
+		}
 	}
 }
 

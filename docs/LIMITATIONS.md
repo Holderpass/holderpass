@@ -28,7 +28,7 @@ deciding whether to rely on it, read this before the README.
 - **Rotating the signing key means re-approving everybody.**
 - **No recovery path** for a holder who loses their wallet.
 - **No "hold".** A holder is active or cancelled.
-- **Sessions are lost when the service restarts,** and there is no login rate limit or lockout (a delay of 300 ms per attempt only).
+- **Sessions are lost when the service restarts.** After five wrong passwords in a minute the screen refuses every login, the right one included, until the minute has passed. That stops guessing, but someone who can reach the screen can keep the issuer out by sending wrong passwords; keep it on a private network.
 - **No notifications.** An issuer finds out who needs chasing by opening the screen.
 
 ## What Holderpass cannot do

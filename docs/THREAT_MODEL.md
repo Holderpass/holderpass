@@ -38,7 +38,7 @@ independent review.
 | A fake or modified investor page | the page is served from GitHub Pages and built by CI; the `-investor-page` flag lets an issuer host their own | a user who opens a look-alike page can be tricked; the wallet shows the call before signing |
 | CSRF against the screen | session cookie is `SameSite=Strict`, and Go's cross-origin protection rejects cross-site POSTs | none known |
 | Script injection into the screen | pages are server-rendered with escaping and a content security policy | a future template that bypasses escaping |
-| Guessing the password | at least 16 characters, constant-time comparison, 300 ms delay | **no lockout and no rate limit**; keep the screen on a private network |
+| Guessing the password | at least 16 characters, constant-time comparison, 300 ms delay, at most five wrong passwords a minute for the whole screen (attempts are counted before they are checked, so a burst gets no more) | someone who can reach the screen can keep the issuer out a minute at a time by sending wrong passwords; keep the screen on a private network |
 | Reading traffic | the service listens on `127.0.0.1` by default and warns loudly otherwise | **the service does not terminate TLS**; put it behind a reverse proxy to expose it. Behind a proxy the session cookie is not marked `Secure`, because the service itself sees plain HTTP |
 | The server's environment is stolen | the cancel key is a separate key that cannot approve | the signing key is still exposed if it is in the same environment |
 | A key in logs | keys and the password are read from the environment and never printed; flag errors do not quote values | a future change that logs a request or an environment |

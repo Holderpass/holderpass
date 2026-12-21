@@ -77,7 +77,7 @@ cancelling moves the nonce on.
 
 - **`chain`** is the only code that talks to Stellar RPC. Reads are simulated and never submitted. A cancellation is simulated, then checked, then signed: the service refuses unless the RPC server asked for exactly one permission, for exactly that call, with no sub-calls, and a resource fee under 5 XLM.
 - **`desk`** is the logic. For each holder it asks: cancelled? which claim is installed? is it valid? is a newer one signed here that they have not added? Status (in order of urgency): unknown, locked out, waiting for holder, renewal waiting, renew soon, active, cancelled. It keeps `holders.json`, written atomically, and holds an operating-system lock on `holders.json.lock` while it runs so a second process on the same file refuses to start.
-- **`web`** renders the pages, with a login, `SameSite=Strict` session cookies, cross-origin protection, a strict content security policy and a 16 kB request limit.
+- **`web`** renders the pages, with a login limited to five wrong passwords a minute for the whole screen, `SameSite=Strict` session cookies, cross-origin protection, a strict content security policy and a 16 kB request limit.
 - **`cmd/holderpass`** reads settings and starts it. Keys come only from the environment.
 
 ## 7. The investor page
@@ -104,7 +104,7 @@ cancelling moves the nonce on.
 
 Keys come from the environment and are never written to logs, errors, links or files. Flag-parse
 errors do not quote the value, because it could be a secret. The session cookie is HTTP-only and
-`SameSite=Strict`; login uses a constant-time comparison and a delay; pages are never cached.
+`SameSite=Strict`; login uses a constant-time comparison, a delay and a limit of five wrong passwords a minute, counted before the password is checked; pages are never cached.
 The service listens on `127.0.0.1` and says so loudly if told otherwise. It has not been
 independently reviewed.
 

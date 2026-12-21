@@ -39,7 +39,7 @@ what "done" means, and the check to run (`go test -race ./...`, `npm test`, `car
 7. **Cap the RPC calls per page** (M). Test with a fake RPC that counts calls.
 8. **Stop after a fixed number of claims on one identity** (S). *Good first issue.*
 9. **Show an archived identity contract on the screen** (M).
-10. **Limit failed logins** (S). Test: the sixth attempt in a minute is refused even with the right password. *Good first issue.*
+10. **Limit failed logins** (S). Done on 21 Dec 2026 (roadmap 1.7); not an issue any more.
 11. **A `Secure` cookie behind a TLS proxy** (S). *Good first issue.*
 12. **Fail clearly when `serve` is given mainnet** (S). Done on 21 Dec 2026 (roadmap 1.9); not an issue any more.
 

@@ -114,7 +114,7 @@ Status: **Built** (code, tests and a testnet run), **Partial**, **Not built**.
 |---|---|---|
 | Correctness | byte-identical to OpenZeppelin's format | vectors produced by OpenZeppelin's own code; a script checks 9 cases against a deployed OpenZeppelin issuer |
 | Cost | zero: no hosted backend, free static hosting, testnet | holds |
-| Security | the issuer's screen and keys are local to the issuer; strict security headers; login with a constant-time comparison and a delay | tested; not independently reviewed |
+| Security | the issuer's screen and keys are local to the issuer; strict security headers; login with a constant-time comparison, a delay and at most five wrong passwords a minute | tested; not independently reviewed |
 | Reproducibility | one binary, no Go or Rust needed to run it | releases for Windows, macOS, Linux |
 | Compatibility | OpenZeppelin `stellar-tokens` 0.8.0 | the message format is identical in 0.7.2, 0.8.0 and 0.9.0-rc.1; the contract is built and tested against 0.8.0 only |
 

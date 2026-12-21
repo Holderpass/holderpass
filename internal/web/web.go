@@ -45,6 +45,12 @@ const (
 	minTokenLen   = 16
 	sessionCookie = "holderpass_session"
 	sessionLength = 12 * time.Hour
+
+	// At most loginTries wrong passwords in any loginWindow. The limit is for
+	// the whole screen, not per address: behind a proxy every request comes
+	// from the same address, and the screen has one password.
+	loginTries  = 5
+	loginWindow = time.Minute
 )
 
 //go:embed pages
@@ -56,6 +62,7 @@ type server struct {
 
 	mu       sync.Mutex
 	sessions map[string]time.Time // session id -> when it ends
+	tries    []time.Time          // login attempts not known to be right, oldest first
 }
 
 func New(cfg Config) (http.Handler, error) {
@@ -104,6 +111,14 @@ func New(cfg Config) (http.Handler, error) {
 // ---- sessions ----
 
 func (s *server) login(w http.ResponseWriter, r *http.Request) {
+	now := s.cfg.Now()
+	try, ok := s.startTry(now)
+	if !ok {
+		// Refused without looking at the password, so a guess made now
+		// teaches nothing.
+		s.render(w, http.StatusTooManyRequests, "login", page{Error: "Too many wrong passwords. Wait a minute and try again."})
+		return
+	}
 	given, want := sha256.Sum256([]byte(r.PostFormValue("token"))), sha256.Sum256([]byte(s.cfg.Token))
 	if subtle.ConstantTimeCompare(given[:], want[:]) != 1 {
 		time.Sleep(300 * time.Millisecond)
@@ -111,8 +126,8 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := rand.Text()
-	now := s.cfg.Now()
 	s.mu.Lock()
+	s.forgetTry(try)
 	for old, ends := range s.sessions {
 		if !now.Before(ends) {
 			delete(s.sessions, old)
@@ -125,6 +140,36 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil,
 	})
 	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+// startTry counts a login attempt before its password is checked, so attempts
+// sent all at once cannot get past the limit together. ok is false if the
+// limit is reached. The attempt is forgotten again if the password is right.
+func (s *server) startTry(now time.Time) (try time.Time, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	kept := s.tries[:0]
+	for _, t := range s.tries {
+		if now.Sub(t) < loginWindow {
+			kept = append(kept, t)
+		}
+	}
+	s.tries = kept
+	if len(s.tries) >= loginTries {
+		return time.Time{}, false
+	}
+	s.tries = append(s.tries, now)
+	return now, true
+}
+
+// forgetTry removes one attempt that turned out to be right. s.mu is held.
+func (s *server) forgetTry(try time.Time) {
+	for i, t := range s.tries {
+		if t.Equal(try) {
+			s.tries = append(s.tries[:i], s.tries[i+1:]...)
+			return
+		}
+	}
 }
 
 func (s *server) logout(w http.ResponseWriter, r *http.Request) {
