@@ -1,5 +1,5 @@
-//! Prints claim data, claim messages and claim identifiers built by
-//! `stellar-tokens` 0.8.0 itself. The TypeScript tests compare against this.
+//! Prints claim data, claim messages, claim identifiers and claim ids built by
+//! `stellar-tokens` 0.8.0 itself. The Go and TypeScript tests compare against this.
 
 use sha2::{Digest, Sha256};
 use soroban_sdk::{
@@ -7,6 +7,7 @@ use soroban_sdk::{
     testutils::Ledger,
     Address, Bytes, Env, String as SString,
 };
+use stellar_tokens::rwa::identity_verification::identity_claims::generate_claim_id;
 use stellar_tokens::rwa::identity_verification::claim_issuer::{
     build_claim_identifier, encode_claim_data_expiration, ClaimIssuerStorageKey, Ed25519Verifier,
     SignatureVerifier,
@@ -75,11 +76,13 @@ fn main() {
             let identifier = build_claim_identifier(&env, &identity, c.topic, &data);
             (data, message, identifier)
         });
+        // The key an identity contract stores this issuer's claim under.
+        let claim_id = generate_claim_id(&env, &issuer, c.topic);
         let payload: std::string::String = c.payload.iter().map(|x| format!("{x:02x}")).collect();
         out.push(format!(
-            "  {{\n    \"name\": \"{}\",\n    \"networkPassphrase\": \"{}\",\n    \"issuer\": \"{}\",\n    \"identity\": \"{}\",\n    \"topic\": {},\n    \"nonce\": {},\n    \"createdAt\": \"{}\",\n    \"validUntil\": \"{}\",\n    \"payload\": \"{}\",\n    \"claimData\": \"{}\",\n    \"message\": \"{}\",\n    \"identifier\": \"{}\"\n  }}",
+            "  {{\n    \"name\": \"{}\",\n    \"networkPassphrase\": \"{}\",\n    \"issuer\": \"{}\",\n    \"identity\": \"{}\",\n    \"topic\": {},\n    \"nonce\": {},\n    \"createdAt\": \"{}\",\n    \"validUntil\": \"{}\",\n    \"payload\": \"{}\",\n    \"claimData\": \"{}\",\n    \"message\": \"{}\",\n    \"identifier\": \"{}\",\n    \"claimId\": \"{}\"\n  }}",
             c.name, c.passphrase, c.issuer, c.identity, c.topic, c.nonce, c.created_at, c.valid_until,
-            payload, hex(&data), hex(&message), hex(&identifier),
+            payload, hex(&data), hex(&message), hex(&identifier), hex(&claim_id.into()),
         ));
     }
     let json = format!("[\n{}\n]\n", out.join(",\n"));

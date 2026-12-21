@@ -6,6 +6,8 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -32,19 +34,26 @@ var (
 // fakeChain stands in for the issuer and identity contracts. It accepts the
 // signatures in valid and nothing else.
 type fakeChain struct {
-	cancelled bool
-	nonce     uint32
-	installed *chain.Claim
-	valid     map[string]bool
-	acceptAll bool
-	err       error
-	cancelErr error
-	cancels   int
+	cancelled  bool
+	nonce      uint32
+	installed  *chain.Claim
+	valid      map[string]bool
+	acceptAll  bool
+	err        error
+	cancelErr  error
+	cancels    int
+	reads      atomic.Int64 // IsCancelled calls: one per holder checked
+	duringRead func()       // runs inside IsCancelled, to change things mid-check
 }
 
 func (f *fakeChain) Nonce(context.Context, string, uint32) (uint32, error) { return f.nonce, f.err }
 func (f *fakeChain) IsCancelled(context.Context, string, uint32) (bool, error) {
-	return f.cancelled, f.err
+	f.reads.Add(1)
+	cancelled, err := f.cancelled, f.err // the answer, before anything changes
+	if f.duringRead != nil {
+		f.duringRead()
+	}
+	return cancelled, err
 }
 func (f *fakeChain) InstalledClaim(context.Context, string, uint32) (*chain.Claim, error) {
 	return f.installed, f.err
@@ -364,6 +373,138 @@ func TestCancel(t *testing.T) {
 	last := h.History[len(h.History)-1]
 	if f.cancels != 1 || last.What != "cancelled" || last.Tx != "deadbeef" {
 		t.Fatalf("cancels=%d history=%+v", f.cancels, h.History)
+	}
+}
+
+// addHolders lists n holders without signing anything for them.
+func addHolders(d *Desk, n int) {
+	for i := range n {
+		raw := make([]byte, 32)
+		raw[0], raw[1] = byte(i>>8), byte(i)
+		d.data.Holders = append(d.data.Holders, Holder{Identity: strkey.MustEncode(strkey.VersionByteContract, raw), Topic: 1})
+	}
+}
+
+// The list reuses a check for up to a minute, so reloading the page does not
+// ask the network again for every holder.
+func TestTheListReusesARecentCheck(t *testing.T) {
+	f := &fakeChain{installed: claimUntil(t, "on", now.Add(200*day)), valid: map[string]bool{"on": true}}
+	d := newDesk(t, f, nil)
+	clock := now
+	d.cfg.Now = func() time.Time { return clock }
+	addHolders(d, 3)
+
+	d.List(context.Background())
+	d.List(context.Background())
+	if got := f.reads.Load(); got != 3 {
+		t.Fatalf("two loads within a minute checked %d holders, want 3", got)
+	}
+	clock = clock.Add(CheckedFor + time.Second)
+	d.List(context.Background())
+	if got := f.reads.Load(); got != 6 {
+		t.Fatalf("a load after a minute checked %d holders in all, want 6", got)
+	}
+}
+
+// A holder's own page always asks the network, so a claim they have just
+// added shows at once.
+func TestAHoldersOwnPageIsAlwaysChecked(t *testing.T) {
+	f := &fakeChain{valid: map[string]bool{}}
+	d := newDesk(t, f, nil)
+	addHolders(d, 1)
+	h := d.holders()[0]
+	d.List(context.Background())
+	f.installed, f.valid["on"] = claimUntil(t, "on", now.Add(200*day)), true
+	if v, _ := d.Get(context.Background(), h.Identity, 1); v.Status != Active {
+		t.Fatalf("their page shows %v, want Active", v.Status)
+	}
+	if v := d.List(context.Background())[0]; v.Status != Active {
+		t.Fatalf("the list after their page shows %v, want Active", v.Status)
+	}
+}
+
+// Approving or cancelling forgets the saved check, so the list shows it at once.
+func TestCancellingShowsAtOnceInTheList(t *testing.T) {
+	f := &fakeChain{acceptAll: true}
+	d := newDesk(t, f, keypair.MustRandom())
+	if err := d.Issue(context.Background(), alice, 1, "", 365); err != nil {
+		t.Fatal(err)
+	}
+	if v := d.List(context.Background())[0]; v.Status != WaitingForHolder {
+		t.Fatalf("after signing: %v", v.Status)
+	}
+	if err := d.Cancel(context.Background(), alice, 1); err != nil {
+		t.Fatal(err)
+	}
+	if v := d.List(context.Background())[0]; v.Status != Cancelled {
+		t.Fatalf("after cancelling the list shows %v, want Cancelled", v.Status)
+	}
+}
+
+// A check that started before a cancellation and ends after it must not be
+// saved, or the list would show the old status for a minute.
+func TestACheckOverlappingACancellationIsNotKept(t *testing.T) {
+	f := &fakeChain{acceptAll: true}
+	d := newDesk(t, f, keypair.MustRandom())
+	if err := d.Issue(context.Background(), alice, 1, "", 365); err != nil {
+		t.Fatal(err)
+	}
+	once := sync.Once{}
+	f.duringRead = func() {
+		once.Do(func() {
+			f.duringRead = nil
+			if err := d.Cancel(context.Background(), alice, 1); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	d.List(context.Background()) // reads "not cancelled", then the cancel lands
+	if v := d.List(context.Background())[0]; v.Status != Cancelled {
+		t.Fatalf("the list shows %v, want Cancelled", v.Status)
+	}
+}
+
+// A check that failed is not kept: the next load tries again.
+func TestAFailedCheckIsNotKept(t *testing.T) {
+	f := &fakeChain{err: errors.New("rate limited")}
+	d := newDesk(t, f, nil)
+	addHolders(d, 1)
+	if v := d.List(context.Background())[0]; v.Status != Unknown {
+		t.Fatalf("got %v", v.Status)
+	}
+	f.err = nil
+	if v := d.List(context.Background())[0]; v.Status != LockedOut {
+		t.Fatalf("after the network came back: %v, want LockedOut", v.Status)
+	}
+}
+
+// One load checks at most ChecksPerList holders. The rest say so instead of
+// showing a status, and the next load checks them.
+func TestOneLoadChecksALimitedNumberOfHolders(t *testing.T) {
+	f := &fakeChain{valid: map[string]bool{}}
+	d := newDesk(t, f, nil)
+	addHolders(d, ChecksPerList+10)
+
+	views := d.List(context.Background())
+	if got := f.reads.Load(); got != ChecksPerList {
+		t.Fatalf("one load checked %d holders, want %d", got, ChecksPerList)
+	}
+	unchecked := 0
+	for _, v := range views {
+		if v.Status == Unknown {
+			unchecked++
+			if !strings.Contains(v.Problem, "Not checked yet") {
+				t.Fatalf("an unchecked holder says %q", v.Problem)
+			}
+		}
+	}
+	if unchecked != 10 {
+		t.Fatalf("%d holders unchecked, want 10", unchecked)
+	}
+	for _, v := range d.List(context.Background()) {
+		if v.Status == Unknown {
+			t.Fatalf("still unchecked on the next load: %+v", v)
+		}
 	}
 }
 

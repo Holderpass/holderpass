@@ -36,13 +36,14 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 
 - [x] 1.1 Two processes on one `holders.json` lose updates. Take a lock file for the life of the process and refuse to start if it is held (M, 2026-12-21)
 - [x] 1.2 A claim valid for 30 days or less shows "Renew soon" as soon as it is added. Make the renewal window the smaller of 30 days and a third of the claim's length, and test it (S, 2026-12-21)
-- [ ] 1.3 Status costs several RPC calls per holder per page load. Cache a status for a short time and cap the calls one page may make (M)
-- [ ] 1.4 A holder with thousands of claims costs one call each. Stop after a fixed number and say so on the screen (S)
+- [x] 1.3 Status costs several RPC calls per holder per page load. Cache a status for a short time and cap the calls one page may make (M, 2026-12-21: the list reuses a check for a minute and checks at most 50 holders a load; a holder's page always checks)
+- [x] 1.4 A holder with thousands of claims costs one call each. Stop after a fixed number and say so on the screen (S, 2026-12-21: done another way. The issuer's claim is read by the id OpenZeppelin stores it under, as the token's own check does, so any number of claims costs two calls and there is nothing to stop)
 - [ ] 1.5 Show a holder whose identity contract has been archived by the network as such, with what to do (M)
 - [ ] 1.6 Find out what happens to the cancelled flag after months untouched, with a test that moves the ledger forward past its lifetime. It is extended to about 120 days when set and not when read. Expected: a check that needs the archived entry fails rather than passes, and claims signed before the cancellation stay dead because the nonce moved. Prove it, and extend the flag when it is read if that is what it takes (M)
 - [x] 1.7 Limit failed logins (for example five a minute) and test it (S, 2026-12-21: five a minute for the whole screen)
 - [x] 1.8 Mark the session cookie `Secure` when the service is told it sits behind a proxy that speaks TLS (S, 2026-12-21: `-behind-tls-proxy`)
 - [x] 1.9 Ignore a mainnet setting in `holderpass serve` until Phase 7, or make it fail with a clear message (S, 2026-12-21: it fails and says why; `sign` keeps mainnet for the wrong-network test)
+- [ ] 1.10 Prove the screen's status reading against a real identity contract on testnet. The testnet scripts sign with `holderpass sign` and do the rest with stellar-cli, so the Go code that finds the issuer's claim (by OpenZeppelin's claim id since 2026-12-21) is tested only against a fake server and OpenZeppelin's vectors. Have `check-cancel-on-a-real-token.sh` read the holder through it before and after the cancel (M)
 
 ## Phase 2: it keeps working when OpenZeppelin moves
 

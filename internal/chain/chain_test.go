@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/holderpass/holderpass/claim"
 	"github.com/stellar/go-stellar-sdk/keypair"
 	"github.com/stellar/go-stellar-sdk/network"
 	"github.com/stellar/go-stellar-sdk/strkey"
@@ -238,40 +239,83 @@ func claimVal(t *testing.T, issuer string, topic uint32, sig, data []byte) xdr.S
 	return xdr.ScVal{Type: xdr.ScValTypeScvMap, Map: &p}
 }
 
-func TestInstalledClaim(t *testing.T) {
-	idA, idB := bytesVal([]byte{0xa}), bytesVal([]byte{0xb})
-	claims := map[byte]xdr.ScVal{
-		0xa: claimVal(t, otherID, 1, []byte{1}, []byte{2}),
-		0xb: claimVal(t, issuerID, 1, []byte{3}, []byte{4}),
+// idOf is the key OpenZeppelin stores an issuer's claim for topic 1 under.
+func idOf(t *testing.T, issuer string) xdr.ScVal {
+	t.Helper()
+	id, err := claim.ID(issuer, 1)
+	if err != nil {
+		t.Fatal(err)
 	}
-	ask := func(ids ...xdr.ScVal) *Claim {
+	return bytesVal(id[:])
+}
+
+// The screen finds the issuer's claim the way the token does: it lists the
+// ids for the topic and reads only the one made from this issuer and topic.
+func TestInstalledClaim(t *testing.T) {
+	ours, theirs := idOf(t, issuerID), idOf(t, otherID)
+	stored := map[string]xdr.ScVal{
+		string(theirs.MustBytes()): claimVal(t, otherID, 1, []byte{1}, []byte{2}),
+		string(ours.MustBytes()):   claimVal(t, issuerID, 1, []byte{3}, []byte{4}),
+	}
+	ask := func(ids ...xdr.ScVal) (*Claim, int) {
 		t.Helper()
+		calls := 0
 		f := &fakeRPC{t: t}
 		f.simulate = func(contract, function string, args []xdr.ScVal) map[string]any {
+			calls++
 			if contract != identityID {
 				t.Errorf("asked %s, want the identity contract", contract)
 			}
 			if function == "get_claim_ids_by_topic" {
 				return returns(t, vec(ids...))
 			}
-			return returns(t, claims[args[0].MustBytes()[0]])
+			if function != "get_claim" || string(args[0].MustBytes()) != string(ours.MustBytes()) {
+				t.Errorf("read a claim that is not this issuer's: %s %v", function, args)
+			}
+			return returns(t, stored[string(args[0].MustBytes())])
 		}
 		c, err := f.client().InstalledClaim(context.Background(), identityID, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return c
+		return c, calls
 	}
 
-	if c := ask(); c != nil {
+	if c, _ := ask(); c != nil {
 		t.Fatalf("no claims at all: got %+v", c)
 	}
-	if c := ask(idA); c != nil {
-		t.Fatalf("only another issuer's claim: got %+v", c)
+	if c, calls := ask(theirs); c != nil || calls != 1 {
+		t.Fatalf("only another issuer's claim: got %+v after %d calls, want nothing after 1", c, calls)
 	}
-	c := ask(idA, idB)
+	c, _ := ask(theirs, ours)
 	if c == nil || c.Signature[0] != 3 || c.Data[0] != 4 {
 		t.Fatalf("want this issuer's claim, got %+v", c)
+	}
+
+	// 2,000 other claims cost nothing extra (on 20 Dec 2026 they cost 2,001 calls).
+	many := []xdr.ScVal{}
+	for i := range 2000 {
+		other := make([]byte, 32)
+		other[0], other[1] = byte(i>>8), byte(i)
+		many = append(many, bytesVal(other))
+	}
+	if c, calls := ask(append(many, ours)...); c == nil || calls != 2 {
+		t.Fatalf("2,000 other claims: got %+v after %d calls, want this issuer's after 2", c, calls)
+	}
+}
+
+// If the claim under this issuer's id names someone else, something is wrong
+// with the identity contract; that is an error, not "no claim".
+func TestInstalledClaimUnderOurIDFromAnotherIssuerIsAnError(t *testing.T) {
+	f := &fakeRPC{t: t}
+	f.simulate = func(contract, function string, args []xdr.ScVal) map[string]any {
+		if function == "get_claim_ids_by_topic" {
+			return returns(t, vec(idOf(t, issuerID)))
+		}
+		return returns(t, claimVal(t, otherID, 1, []byte{1}, []byte{2}))
+	}
+	if c, err := f.client().InstalledClaim(context.Background(), identityID, 1); err == nil {
+		t.Fatalf("got %+v and no error", c)
 	}
 }
 

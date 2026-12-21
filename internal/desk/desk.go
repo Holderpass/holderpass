@@ -35,6 +35,16 @@ const (
 	// renewWindow.
 	RenewWithin = 30 * 24 * time.Hour
 
+	// CheckedFor is how long the list reuses a holder's status before asking
+	// the network again. A holder's own page always asks. The list page
+	// tells the issuer "up to a minute old"; change it with this.
+	CheckedFor = time.Minute
+	// ChecksPerList is the most holders one load of the list checks. Each
+	// check is up to five calls to the RPC server, and public servers limit
+	// how many they answer. The rest are shown as not checked yet, and are
+	// checked on the next load.
+	ChecksPerList = 50
+
 	maxDays         = 36500
 	maxReferenceLen = 120
 )
@@ -129,6 +139,24 @@ type Desk struct {
 	write sync.Mutex
 	mu    sync.Mutex
 	data  file
+
+	// checked keeps each holder's last good status for the list. gen counts
+	// the changes made to a holder here, so that a check that was running
+	// while the holder was approved or cancelled is not kept. Both are
+	// guarded by mu.
+	checked map[holderKey]checkedView
+	gen     map[holderKey]uint64
+}
+
+type holderKey struct {
+	identity string
+	topic    uint32
+}
+
+type checkedView struct {
+	view View
+	at   time.Time
+	gen  uint64
 }
 
 // Open reads the holders file and keeps it to this process until Close. A
@@ -151,7 +179,10 @@ func Open(cfg Config) (*Desk, error) {
 }
 
 func read(cfg Config) (*Desk, error) {
-	d := &Desk{cfg: cfg, data: file{Passphrase: cfg.Passphrase, Issuer: cfg.Issuer}}
+	d := &Desk{
+		cfg: cfg, data: file{Passphrase: cfg.Passphrase, Issuer: cfg.Issuer},
+		checked: map[holderKey]checkedView{}, gen: map[holderKey]uint64{},
+	}
 	raw, err := os.ReadFile(cfg.Path)
 	if errors.Is(err, os.ErrNotExist) {
 		return d, nil
@@ -179,19 +210,32 @@ func (d *Desk) holders() []Holder {
 	return append([]Holder(nil), d.data.Holders...)
 }
 
-// List checks every holder against the chain, most urgent first.
+// List shows every holder, most urgent first. A status checked in the last
+// CheckedFor is reused; otherwise the holder is checked against the chain, up
+// to ChecksPerList holders a load. The others are shown as not checked yet.
 func (d *Desk) List(ctx context.Context) []View {
 	holders := d.holders()
 	views := make([]View, len(holders))
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, 4) // public RPC servers rate limit
+	checks := 0
 	for i, h := range holders {
+		if v, ok := d.recent(h); ok {
+			views[i] = v
+			continue
+		}
+		if checks == ChecksPerList {
+			views[i] = View{Holder: h, Status: Unknown, Problem: fmt.Sprintf(
+				"Not checked yet: one load of this page checks at most %d holders, so the RPC server is not asked too much at once. Reload to check the rest, or open this holder.", ChecksPerList)}
+			continue
+		}
+		checks++
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			views[i] = d.check(ctx, h)
+			views[i] = d.checkAndKeep(ctx, h)
 		}()
 	}
 	wg.Wait()
@@ -203,10 +247,51 @@ func (d *Desk) List(ctx context.Context) []View {
 func (d *Desk) Get(ctx context.Context, identity string, topic uint32) (view View, ok bool) {
 	for _, h := range d.holders() {
 		if h.Identity == identity && h.Topic == topic {
-			return d.check(ctx, h), true
+			return d.checkAndKeep(ctx, h), true
 		}
 	}
 	return View{}, false
+}
+
+// recent returns the status the list may reuse for h, if there is one.
+func (d *Desk) recent(h Holder) (View, bool) {
+	k := holderKey{h.Identity, h.Topic}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	c, ok := d.checked[k]
+	if !ok || c.gen != d.gen[k] || d.cfg.Now().Sub(c.at) >= CheckedFor {
+		return View{}, false
+	}
+	return c.view, true
+}
+
+// checkAndKeep checks h against the chain and keeps the result for the list,
+// unless the check failed. It is kept with the holder's gen from before the
+// check, so recent ignores it if h was changed here while it ran.
+func (d *Desk) checkAndKeep(ctx context.Context, h Holder) View {
+	k := holderKey{h.Identity, h.Topic}
+	d.mu.Lock()
+	gen := d.gen[k]
+	d.mu.Unlock()
+
+	v := d.check(ctx, h)
+
+	if v.Status != Unknown {
+		d.mu.Lock()
+		d.checked[k] = checkedView{view: v, at: d.cfg.Now(), gen: gen}
+		d.mu.Unlock()
+	}
+	return v
+}
+
+// forget drops what the list knows about a holder, and stops any check that
+// is running for them from being kept.
+func (d *Desk) forget(identity string, topic uint32) {
+	k := holderKey{identity, topic}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.gen[k]++
+	delete(d.checked, k)
 }
 
 func (d *Desk) check(ctx context.Context, h Holder) View {
@@ -306,6 +391,7 @@ func (d *Desk) Issue(ctx context.Context, identity string, topic uint32, referen
 
 	d.write.Lock()
 	defer d.write.Unlock()
+	defer d.forget(identity, topic) // a new claim signed here changes their status
 
 	c := d.cfg.Chain
 	cancelled, err := c.IsCancelled(ctx, identity, topic)
@@ -361,6 +447,7 @@ func (d *Desk) Cancel(ctx context.Context, identity string, topic uint32) error 
 	}
 	d.write.Lock()
 	defer d.write.Unlock()
+	defer d.forget(identity, topic) // the chain may have changed even if this fails
 
 	tx, err := d.cfg.Chain.Cancel(ctx, d.cfg.Canceller, identity, topic)
 	if err != nil {

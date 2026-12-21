@@ -15,6 +15,7 @@ import (
 	"github.com/stellar/go-stellar-sdk/network"
 	"github.com/stellar/go-stellar-sdk/strkey"
 	"github.com/stellar/go-stellar-sdk/xdr"
+	"golang.org/x/crypto/sha3"
 )
 
 // Domain tags OpenZeppelin prepends, so a claim message and a claim
@@ -86,6 +87,26 @@ func Identifier(s Subject, data []byte) ([]byte, error) {
 		return nil, err
 	}
 	return append(out, data...), nil
+}
+
+// ID returns the key an identity contract stores an issuer's claim for a topic
+// under, as OpenZeppelin's generate_claim_id makes it: keccak256 of the
+// issuer's address as XDR, then the topic (4 bytes). An identity holds at most
+// one claim per issuer and topic, so this finds it without reading the others.
+func ID(issuer string, topic uint32) ([32]byte, error) {
+	if !strkey.IsValidContractAddress(issuer) {
+		return [32]byte{}, fmt.Errorf("claim: issuer %q is not a contract address", issuer)
+	}
+	addr, err := addressXDR(issuer)
+	if err != nil {
+		return [32]byte{}, err
+	}
+	h := sha3.NewLegacyKeccak256()
+	h.Write(addr)
+	h.Write(binary.BigEndian.AppendUint32(nil, topic))
+	var id [32]byte
+	h.Sum(id[:0])
+	return id, nil
 }
 
 // Sign signs a claim and returns the signature data in the layout

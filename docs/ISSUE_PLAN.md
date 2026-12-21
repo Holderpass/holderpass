@@ -36,8 +36,8 @@ what "done" means, and the check to run (`go test -race ./...`, `npm test`, `car
 
 5. **A lock file so two processes cannot share `holders.json`** (M). Done on 21 Dec 2026 (roadmap 1.1); not an issue any more. 
 6. **The renewal window for short claims** (S). Done on 21 Dec 2026 (roadmap 1.2); not an issue any more.
-7. **Cap the RPC calls per page** (M). Test with a fake RPC that counts calls.
-8. **Stop after a fixed number of claims on one identity** (S). *Good first issue.*
+7. **Cap the RPC calls per page** (M). Done on 21 Dec 2026 (roadmap 1.3); not an issue any more.
+8. **Stop after a fixed number of claims on one identity** (S). Done another way on 21 Dec 2026 (roadmap 1.4): the issuer's claim is read by its id, so there is nothing to stop; not an issue any more.
 9. **Show an archived identity contract on the screen** (M).
 10. **Limit failed logins** (S). Done on 21 Dec 2026 (roadmap 1.7); not an issue any more.
 11. **A `Secure` cookie behind a TLS proxy** (S). Done on 21 Dec 2026 (roadmap 1.8); not an issue any more.

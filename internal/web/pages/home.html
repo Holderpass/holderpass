@@ -28,6 +28,9 @@
 <h2>Cancelled</h2>
 {{template "rows" .Cancelled}}
 {{end}}
+{{if or .Attention .Fine .Cancelled}}
+<p class="fine-print">What this page shows can be up to a minute old. A holder's own page is always checked against the network when you open it.</p>
+{{end}}
 <h2>Approve a holder</h2>
 <form method="post" action="/holders" class="card">
   <label>Identity contract

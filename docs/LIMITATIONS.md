@@ -22,8 +22,8 @@ deciding whether to rely on it, read this before the README.
 - **One process per file.** A second copy started on the same `holders.json` refuses to start, because two would lose each other's changes. The lock is the operating system's, so it goes away with the process, even after a crash. Two copies on two machines sharing a network drive are not protected: network file systems may not honour the lock.
 - **One password.** There are no accounts, roles or record of who approved whom.
 - **The investor needs a G-address wallet,** and today that means one browser extension, Varial (formerly Freighter), on a computer. Smart-wallet (C-address) identities are refused.
-- **Only the first claim from this issuer on an identity is read** for a topic. An identity holding several claims from this issuer for one topic shows only the first.
-- **One RPC call or more per holder per page load.** A holder with many claims on their identity costs one call per claim. There is no cache and no limit on what a slow server can cost.
+- **The screen reads the claim the token reads.** OpenZeppelin keeps at most one claim per issuer and topic on an identity, under an id made from the two; the screen looks up that id, as the token's check does, and reads nothing else. An identity contract that is not OpenZeppelin's and stores claims some other way is not supported.
+- **Up to five RPC calls per holder checked.** The list reuses a check for a minute, so what it shows can be a minute old (it says so), and one load checks at most 50 holders; the others show "Not checked yet" until the next load. A holder's own page always checks now. A list of hundreds of holders takes several loads to check in full.
 - **The cancelled flag is extended once, when it is set** (to about 120 days), not when it is read. What happens when it is archived has not been tried; by Soroban's rules a check that needs it should fail, not pass. Claims signed before the cancellation stay dead either way. Tracked as roadmap 1.6.
 - **Rotating the signing key means re-approving everybody.**
 - **No recovery path** for a holder who loses their wallet.

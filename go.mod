@@ -4,6 +4,7 @@ go 1.25.3
 
 require (
 	github.com/stellar/go-stellar-sdk v0.9.0
+	golang.org/x/crypto v0.55.0
 	golang.org/x/sys v0.47.0
 )
 

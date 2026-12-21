@@ -8,7 +8,7 @@ not break is [`ARCHITECTURE_ESSENTIALS.md`](ARCHITECTURE_ESSENTIALS.md). The fol
 
 The token's contracts, not Holderpass, decide who may hold. Holderpass signs a claim and keeps a
 list; the chain is the only source of truth about whether a holder is verified, and the screen
-re-reads it every time.
+re-reads it: a holder's page every time, the list at most a minute later.
 
 | Part | Does | Never does |
 |---|---|---|
@@ -75,8 +75,8 @@ cancelling moves the nonce on.
 
 ## 6. The issuer's service
 
-- **`chain`** is the only code that talks to Stellar RPC. Reads are simulated and never submitted. A cancellation is simulated, then checked, then signed: the service refuses unless the RPC server asked for exactly one permission, for exactly that call, with no sub-calls, and a resource fee under 5 XLM.
-- **`desk`** is the logic. For each holder it asks: cancelled? which claim is installed? is it valid? is a newer one signed here that they have not added? Status (in order of urgency): unknown, locked out, waiting for holder, renewal waiting, renew soon, active, cancelled. It keeps `holders.json`, written atomically, and holds an operating-system lock on `holders.json.lock` while it runs so a second process on the same file refuses to start.
+- **`chain`** is the only code that talks to Stellar RPC. Reads are simulated and never submitted. The issuer's claim on an identity is found the way OpenZeppelin's `verify_identity` finds it: list the ids for the topic, and read only the one `generate_claim_id` makes from this issuer and topic. A cancellation is simulated, then checked, then signed: the service refuses unless the RPC server asked for exactly one permission, for exactly that call, with no sub-calls, and a resource fee under 5 XLM.
+- **`desk`** is the logic. For each holder it asks: cancelled? which claim is installed? is it valid? is a newer one signed here that they have not added? Status (in order of urgency): unknown, locked out, waiting for holder, renewal waiting, renew soon, active, cancelled. The list reuses a holder's status for a minute and checks at most 50 holders a load; a holder's own page always checks; a failed check is never kept, and approving, renewing or cancelling drops the saved status (a per-holder counter stops a check that overlapped the change from being kept). It keeps `holders.json`, written atomically, and holds an operating-system lock on `holders.json.lock` while it runs so a second process on the same file refuses to start.
 - **`web`** renders the pages, with a login limited to five wrong passwords a minute for the whole screen, `SameSite=Strict` session cookies, cross-origin protection, a strict content security policy and a 16 kB request limit.
 - **`cmd/holderpass`** reads settings and starts it. Keys come only from the environment.
 
@@ -113,7 +113,7 @@ independently reviewed.
 ### What do you think would break?
 
 - **Lost updates** if two `holderpass serve` processes use one `holders.json` (checked 20 Dec 2026: both succeed, one holder remains). Fixed 21 Dec 2026 with a lock file; a network drive may not honour it.
-- **Slow or rate-limited pages** because every holder costs several RPC calls per page load, with no cache, and a holder with many claims costs one more call each.
+- **Slow or rate-limited pages** because every holder cost several RPC calls per page load, with no cache, and a holder with many claims cost one more call each (2,001 calls for 2,000 claims, checked 20 Dec 2026). Fixed 21 Dec 2026: the issuer's claim is read by its OpenZeppelin id, two calls whatever the count; the list reuses a check for a minute and checks at most 50 holders a load.
 - **The 30-day renewal window** was longer than a short claim, so a 30-day claim showed "Renew" immediately. Fixed 21 Dec 2026: the window is the smaller of 30 days and a third of the claim's length.
 - **The contract against newer OpenZeppelin releases.** It is pinned to 0.8.0 with `soroban-sdk 28`, while the SDK and CLI have moved on (CI uses `stellar-cli 30.0.1`).
 - **An archived identity contract** has been tried on the investor page but not on the screen.

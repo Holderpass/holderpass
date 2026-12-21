@@ -27,6 +27,7 @@ type vector struct {
 	ClaimData         string `json:"claimData"`
 	Message           string `json:"message"`
 	Identifier        string `json:"identifier"`
+	ClaimID           string `json:"claimId"`
 }
 
 func (v vector) subject() Subject {
@@ -125,6 +126,28 @@ func TestIdentifierMatchesOpenZeppelin(t *testing.T) {
 				t.Fatalf("got  %x\nwant %s", got, v.Identifier)
 			}
 		})
+	}
+}
+
+func TestIDMatchesOpenZeppelin(t *testing.T) {
+	for _, v := range vectors(t) {
+		t.Run(v.Name, func(t *testing.T) {
+			got, err := ID(v.Issuer, v.Topic)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(got[:], unhex(t, v.ClaimID)) {
+				t.Fatalf("got  %x\nwant %s", got, v.ClaimID)
+			}
+		})
+	}
+}
+
+func TestIDRefusesAnIssuerThatIsNotAContract(t *testing.T) {
+	for _, issuer := range []string{"", "GARCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCFRVX", "nonsense"} {
+		if _, err := ID(issuer, 1); err == nil {
+			t.Fatalf("accepted issuer %q", issuer)
+		}
 	}
 }
 

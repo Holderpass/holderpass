@@ -3,6 +3,7 @@
 package chain
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/holderpass/holderpass/claim"
 	"github.com/stellar/go-stellar-sdk/clients/rpcclient"
 	"github.com/stellar/go-stellar-sdk/keypair"
 	protocol "github.com/stellar/go-stellar-sdk/protocols/rpc"
@@ -119,7 +121,16 @@ func (c *Client) IsClaimValid(ctx context.Context, identity string, topic uint32
 // InstalledClaim returns the claim from this issuer that the holder's identity
 // contract currently holds for topic, or nil if it holds none. It says nothing
 // about whether that claim is still valid.
+//
+// It looks the claim up the way OpenZeppelin's verify_identity does when the
+// token checks a holder: list the claim ids for the topic, and read only the
+// one made from this issuer and topic. Two calls, however many claims from
+// other issuers the identity holds.
 func (c *Client) InstalledClaim(ctx context.Context, identity string, topic uint32) (*Claim, error) {
+	want, err := claim.ID(c.issuer, topic)
+	if err != nil {
+		return nil, err
+	}
 	ids, err := c.read(ctx, identity, "get_claim_ids_by_topic", u32Val(topic))
 	if err != nil {
 		return nil, err
@@ -128,20 +139,28 @@ func (c *Client) InstalledClaim(ctx context.Context, identity string, topic uint
 	if !ok || list == nil {
 		return nil, fmt.Errorf("get_claim_ids_by_topic: contract returned %s, want a list", ids.Type)
 	}
+	found := false
 	for _, id := range *list {
-		v, err := c.read(ctx, identity, "get_claim", id)
-		if err != nil {
-			return nil, err
-		}
-		claim, issuer, err := decodeClaim(v)
-		if err != nil {
-			return nil, err
-		}
-		if issuer == c.issuer {
-			return claim, nil
+		if b, ok := id.GetBytes(); ok && bytes.Equal(b, want[:]) {
+			found = true
+			break
 		}
 	}
-	return nil, nil
+	if !found {
+		return nil, nil
+	}
+	v, err := c.read(ctx, identity, "get_claim", bytesVal(want[:]))
+	if err != nil {
+		return nil, err
+	}
+	installed, issuer, err := decodeClaim(v)
+	if err != nil {
+		return nil, err
+	}
+	if issuer != c.issuer {
+		return nil, fmt.Errorf("get_claim: the claim stored under this issuer's id was made by %s", issuer)
+	}
+	return installed, nil
 }
 
 // Cancel cancels the holder for topic, signing with kp, which must be the

@@ -317,6 +317,14 @@ func TestListSaysWhoNeedsWhat(t *testing.T) {
 	}
 }
 
+// The list may show a status checked up to a minute ago, and says so.
+func TestTheListSaysHowOldItIs(t *testing.T) {
+	b := signedIn(t, &fakeDesk{views: []desk.View{view(desk.Active, "customer 118")}}, true)
+	if body := b.do("GET", "/", nil).Body.String(); !strings.Contains(body, "up to a minute old") {
+		t.Fatal("the list does not say its statuses can be a minute old")
+	}
+}
+
 func TestReferenceIsEscaped(t *testing.T) {
 	f := &fakeDesk{views: []desk.View{view(desk.Active, `<script>alert(1)</script>`)}}
 	body := signedIn(t, f, true).do("GET", "/", nil).Body.String()
