@@ -68,10 +68,15 @@ There is no Holderpass server. The only thing we host is a static page.
 
 Errors are 7001 to 7007. A cancelled holder is a persistent entry whose lifetime is extended to
 about 120 days when it is set (and only then: reads do not extend it). Soroban archives a
-persistent entry whose lifetime runs out. By Soroban's rules a check that needs an archived entry
-fails instead of answering, so a transfer by that holder would revert, not pass; this has not been
-tried here (roadmap 1.6). Claims signed before the cancellation stay dead regardless, because
-cancelling moves the nonce on.
+persistent entry whose lifetime runs out. Since Protocol 23 a simulation that touches archived
+entries succeeds, answers with the stored values, and lists the entries to restore in the
+transaction it returns; sending that transaction restores them first, at the sender's cost. A
+transaction that leaves an archived entry out of that list fails. Checked on testnet on 22 Dec 2026
+against two contracts whose instance and code had been archived: no error, no restore preamble,
+the stored value returned, both entries listed for restoring. So an archived cancelled flag should
+still read "cancelled", and a transfer that skips restoring it should fail; this has not been tried
+with the flag itself (roadmap 1.6). Claims signed before the cancellation stay dead regardless,
+because cancelling moves the nonce on.
 
 ## 6. The issuer's service
 
@@ -116,7 +121,7 @@ independently reviewed.
 - **Slow or rate-limited pages** because every holder cost several RPC calls per page load, with no cache, and a holder with many claims cost one more call each (2,001 calls for 2,000 claims, checked 20 Dec 2026). Fixed 21 Dec 2026: the issuer's claim is read by its OpenZeppelin id, two calls whatever the count; the list reuses a check for a minute and checks at most 50 holders a load.
 - **The 30-day renewal window** was longer than a short claim, so a 30-day claim showed "Renew" immediately. Fixed 21 Dec 2026: the window is the smaller of 30 days and a third of the claim's length.
 - **The contract against newer OpenZeppelin releases.** It is pinned to 0.8.0 with `soroban-sdk 28`, while the SDK and CLI have moved on (CI uses `stellar-cli 30.0.1`).
-- **An archived identity contract** has been tried on the investor page but not on the screen.
+- **An archived identity contract** reads normally on the screen: checked on testnet on 22 Dec 2026, a read of an archived contract returns its stored values, and the holder's next transaction restores it automatically, at a small cost to them. Nothing for the issuer to do, so the screen shows no extra label.
 - **Browser wallets change.** The page depends on one extension's API and name.
 
 ### What edge cases are we missing?

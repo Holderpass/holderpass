@@ -10,7 +10,7 @@ deciding whether to rely on it, read this before the README.
 | Our claims are byte-identical to OpenZeppelin's | 9 vectors printed by OpenZeppelin's own code, and `scripts/check-against-openzeppelin.sh` against a deployed OpenZeppelin issuer on testnet | `stellar-tokens` versions other than 0.8.0 (the signed message is the same in 0.7.2 and 0.9.0-rc.1 when read from source, but nothing was run against them) |
 | Cancelling blocks one holder and not others | `scripts/check-cancel-on-a-real-token.sh`, on OpenZeppelin's unmodified token on testnet | the same on a token that is not OpenZeppelin's |
 | The investor page adds a claim with a real wallet | tried once with the Freighter extension (now Varial) on testnet | any other wallet, phones, smart wallets |
-| The screen's statuses are right | a table of 15 situations against a fake chain, and the real chain in the testnet scripts | long holder lists, an archived identity contract |
+| The screen's statuses are right | a table of 15 situations against a fake chain, and the real chain in the testnet scripts | long holder lists (each load checks at most 50); an archived identity read through the screen's own code (only a read of other archived contracts was tried, 22 Dec 2026) |
 | It is secure | strict headers, constant-time login, refusal tests | **no independent review. No audit.** |
 
 ## Product limits
@@ -24,7 +24,7 @@ deciding whether to rely on it, read this before the README.
 - **The investor needs a G-address wallet,** and today that means one browser extension, Varial (formerly Freighter), on a computer. Smart-wallet (C-address) identities are refused.
 - **The screen reads the claim the token reads.** OpenZeppelin keeps at most one claim per issuer and topic on an identity, under an id made from the two; the screen looks up that id, as the token's check does, and reads nothing else. An identity contract that is not OpenZeppelin's and stores claims some other way is not supported.
 - **Up to five RPC calls per holder checked.** The list reuses a check for a minute, so what it shows can be a minute old (it says so), and one load checks at most 50 holders; the others show "Not checked yet" until the next load. A holder's own page always checks now. A list of hundreds of holders takes several loads to check in full.
-- **The cancelled flag is extended once, when it is set** (to about 120 days), not when it is read. What happens when it is archived has not been tried; by Soroban's rules a check that needs it should fail, not pass. Claims signed before the cancellation stay dead either way. Tracked as roadmap 1.6.
+- **The cancelled flag is extended once, when it is set** (to about 120 days), not when it is read. What happens when it is archived has not been tried with the flag itself. On testnet (22 Dec 2026) reads of archived data returned the stored values and listed them for restoring, so it should still read "cancelled", and a transaction that skips restoring it should fail. Claims signed before the cancellation stay dead either way. Tracked as roadmap 1.6.
 - **Rotating the signing key means re-approving everybody.**
 - **No recovery path** for a holder who loses their wallet.
 - **No "hold".** A holder is active or cancelled.
