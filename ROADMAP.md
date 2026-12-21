@@ -41,7 +41,7 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [ ] 1.5 Show a holder whose identity contract has been archived by the network as such, with what to do (M)
 - [ ] 1.6 Find out what happens to the cancelled flag after months untouched, with a test that moves the ledger forward past its lifetime. It is extended to about 120 days when set and not when read. Expected: a check that needs the archived entry fails rather than passes, and claims signed before the cancellation stay dead because the nonce moved. Prove it, and extend the flag when it is read if that is what it takes (M)
 - [x] 1.7 Limit failed logins (for example five a minute) and test it (S, 2026-12-21: five a minute for the whole screen)
-- [ ] 1.8 Mark the session cookie `Secure` when the service is told it sits behind a proxy that speaks TLS (S)
+- [x] 1.8 Mark the session cookie `Secure` when the service is told it sits behind a proxy that speaks TLS (S, 2026-12-21: `-behind-tls-proxy`)
 - [x] 1.9 Ignore a mainnet setting in `holderpass serve` until Phase 7, or make it fail with a clear message (S, 2026-12-21: it fails and says why; `sign` keeps mainnet for the wrong-network test)
 
 ## Phase 2: it keeps working when OpenZeppelin moves

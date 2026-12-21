@@ -39,6 +39,11 @@ type Config struct {
 	// InvestorPage is the address of the page where holders add their claim
 	// with a browser wallet. Empty means only the command is shown.
 	InvestorPage string
+	// BehindTLSProxy says the screen is reached through a proxy that does
+	// TLS, so the session cookie is marked Secure even though requests
+	// arrive here as plain HTTP. It is a setting, not read from request
+	// headers, because anyone can send those.
+	BehindTLSProxy bool
 }
 
 const (
@@ -137,7 +142,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{
 		Name: sessionCookie, Value: id, Path: "/", MaxAge: int(sessionLength.Seconds()),
-		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil,
+		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil || s.cfg.BehindTLSProxy,
 	})
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }

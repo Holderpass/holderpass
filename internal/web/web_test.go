@@ -217,6 +217,25 @@ func TestSessionCookieIsLockedDown(t *testing.T) {
 	}
 }
 
+// Behind a proxy that does TLS the service itself sees plain HTTP, so it is
+// told, and marks the cookie Secure so a browser never sends it unencrypted.
+func TestCookieIsSecureBehindATLSProxy(t *testing.T) {
+	for _, behind := range []bool{false, true} {
+		h, err := New(Config{Desk: &fakeDesk{}, Token: token, Issuer: issuer, Network: "testnet",
+			Now: func() time.Time { return now }, BehindTLSProxy: behind})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := &browser{t: t, handler: h}
+		if rec := b.do("POST", "/login", url.Values{"token": {token}}); rec.Code != http.StatusSeeOther {
+			t.Fatalf("signing in: status %d", rec.Code)
+		}
+		if got := b.cookies[0].Secure; got != behind {
+			t.Fatalf("behind a TLS proxy %v: Secure is %v", behind, got)
+		}
+	}
+}
+
 func TestSigningOutEndsTheSession(t *testing.T) {
 	b := signedIn(t, &fakeDesk{}, true)
 	old := b.cookies

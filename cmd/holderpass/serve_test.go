@@ -19,8 +19,13 @@ func TestServeSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.rpc != "https://soroban-testnet.stellar.org" || s.listen != "127.0.0.1:8787" || s.data != "holders.json" || s.canceller != nil || s.investorPage != "https://holderpass.github.io/holderpass/" {
+	if s.rpc != "https://soroban-testnet.stellar.org" || s.listen != "127.0.0.1:8787" || s.data != "holders.json" || s.canceller != nil || s.investorPage != "https://holderpass.github.io/holderpass/" || s.behindTLSProxy {
 		t.Fatalf("defaults: %+v", s)
+	}
+
+	s, err = readServeSettings([]string{"-network", "testnet", "-issuer", issuer, "-behind-tls-proxy"}, env(good))
+	if err != nil || !s.behindTLSProxy {
+		t.Fatalf("-behind-tls-proxy: %+v, %v", s, err)
 	}
 
 	for _, page := range []string{"https://kyc.example.com/", "http://localhost:8788/"} {

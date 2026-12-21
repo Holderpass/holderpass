@@ -18,9 +18,10 @@ import (
 	"github.com/stellar/go-stellar-sdk/strkey"
 )
 
-const serveUsage = `usage: holderpass serve -network testnet -issuer C... [-rpc URL] [-data holders.json] [-listen 127.0.0.1:8787] [-investor-page URL]
+const serveUsage = `usage: holderpass serve -network testnet -issuer C... [-rpc URL] [-data holders.json] [-listen 127.0.0.1:8787] [-investor-page URL] [-behind-tls-proxy]
 
-Runs the issuer's screen. Keys and the password are read from the environment:
+Runs the issuer's screen. -behind-tls-proxy marks the session cookie Secure when
+HTTPS ends at a proxy in front of it. Keys and the password are read from the environment:
   HOLDERPASS_SIGNING_KEY     signs claims (S... secret key, allowed on the issuer contract)
   HOLDERPASS_ADMIN_PASSWORD  the password for the screen, 16 characters or more
   HOLDERPASS_CANCELLER_KEY   optional; enables cancelling (S... secret key of the contract's canceller)`
@@ -31,6 +32,7 @@ type serveSettings struct {
 	signer, canceller           *keypair.Full
 	password                    string
 	investorPage                string
+	behindTLSProxy              bool
 }
 
 // defaultInvestorPage is investor/ as this repository publishes it.
@@ -58,6 +60,7 @@ func readServeSettings(args []string, getenv func(string) string) (*serveSetting
 	fs.StringVar(&s.data, "data", "holders.json", "")
 	fs.StringVar(&s.listen, "listen", "127.0.0.1:8787", "")
 	fs.StringVar(&s.investorPage, "investor-page", "", "")
+	fs.BoolVar(&s.behindTLSProxy, "behind-tls-proxy", false, "")
 	// flag's own errors quote the offending value, which could be a secret.
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return nil, errors.New("could not read the arguments\n" + serveUsage)
@@ -118,7 +121,7 @@ func serve(args []string, getenv func(string) string, out io.Writer) error {
 	}
 	handler, err := web.New(web.Config{
 		Desk: d, Token: s.password, Issuer: s.issuer, Network: s.network, CanCancel: s.canceller != nil,
-		InvestorPage: s.investorPage,
+		InvestorPage: s.investorPage, BehindTLSProxy: s.behindTLSProxy,
 	})
 	if err != nil {
 		return err
@@ -129,8 +132,8 @@ func serve(args []string, getenv func(string) string, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "Holderpass is running at http://%s\n", listener.Addr())
-	if addr, ok := listener.Addr().(*net.TCPAddr); ok && !addr.IP.IsLoopback() {
-		fmt.Fprintln(out, "Warning: it is reachable from other machines and speaks plain HTTP. Put it behind something that does TLS.")
+	if addr, ok := listener.Addr().(*net.TCPAddr); ok && !addr.IP.IsLoopback() && !s.behindTLSProxy {
+		fmt.Fprintln(out, "Warning: it is reachable from other machines and speaks plain HTTP. Put it behind something that does TLS, and start it with -behind-tls-proxy.")
 	}
 	if s.canceller == nil {
 		fmt.Fprintln(out, "Cancelling is off: HOLDERPASS_CANCELLER_KEY is not set.")

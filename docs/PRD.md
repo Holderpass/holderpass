@@ -84,7 +84,7 @@ Status: **Built** (code, tests and a testnet run), **Partial**, **Not built**.
 | FR-3 | Issuer contract: claim checks, `allow_key`, `remove_key`, `cancel`, `restore`, `set_canceller`, `nonce` | Built (33 contract tests) |
 | FR-4 | Cancelling one holder leaves others alone, and restoring does not revive old claims | Built, run on OpenZeppelin's unmodified token on testnet |
 | FR-5 | Issuer screen: approve, renew, status table, history, cancel | Built (`holderpass serve`) |
-| FR-6 | One password for the screen; a separate cancel-only key | Built |
+| FR-6 | One password for the screen; a separate cancel-only key; a `Secure` session cookie behind a TLS proxy (`-behind-tls-proxy`) | Built |
 | FR-7 | Investor page: look up, connect Varial (formerly Freighter), add one claim | Built, live on GitHub Pages, tried with the real extension on testnet |
 | FR-8 | The page refuses anything that is not exactly one `add_claim` call | Built (tests for each refusal) |
 | FR-9 | Status never guesses when the network does not answer | Built |
