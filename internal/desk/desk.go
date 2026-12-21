@@ -30,7 +30,9 @@ const (
 
 	// RenewWithin is how long before a claim expires we start asking for a
 	// renewal. It is long because the holder has to add the new claim
-	// themselves, and they need time to get round to it.
+	// themselves, and they need time to get round to it. A claim shorter
+	// than three times this uses a third of its length instead; see
+	// renewWindow.
 	RenewWithin = 30 * 24 * time.Hour
 
 	maxDays         = 36500
@@ -222,7 +224,8 @@ func (d *Desk) check(ctx context.Context, h Holder) View {
 	if err != nil {
 		return unknown(err)
 	}
-	var on time.Time // expiry of the valid claim on chain, if there is one
+	var on time.Time         // expiry of the valid claim on chain, if there is one
+	var window time.Duration // how long before on we ask for a renewal
 	if installed != nil && installed.Scheme == ed25519Scheme {
 		valid, err := d.cfg.Chain.IsClaimValid(ctx, h.Identity, h.Topic, installed.Signature, installed.Data)
 		if err != nil {
@@ -234,6 +237,7 @@ func (d *Desk) check(ctx context.Context, h Holder) View {
 				return unknown(err)
 			}
 			on = time.Unix(int64(data.ValidUntil), 0).UTC()
+			window = renewWindow(data)
 		}
 	}
 
@@ -257,7 +261,7 @@ func (d *Desk) check(ctx context.Context, h Holder) View {
 		v.Status = WaitingForHolder
 	case on.IsZero():
 		v.Status = LockedOut
-	case on.Sub(d.cfg.Now()) > RenewWithin:
+	case on.Sub(d.cfg.Now()) > window:
 		v.Status = Active
 	case waiting:
 		v.Status = RenewalWaiting
@@ -265,6 +269,25 @@ func (d *Desk) check(ctx context.Context, h Holder) View {
 		v.Status = RenewSoon
 	}
 	return v
+}
+
+// renewWindow is RenewWithin, or a third of the claim's length if that is
+// shorter. Without the third, a claim of 30 days or less would ask for a
+// renewal from the moment it was added.
+//
+// The sums are done in whole seconds, before converting, so that a claim from
+// the chain with an odd length (created after it expires, or centuries long)
+// falls back to RenewWithin instead of wrapping round to a negative window,
+// which would show a claim with a minute left as Active.
+func renewWindow(data claim.Data) time.Duration {
+	if data.ValidUntil <= data.CreatedAt {
+		return RenewWithin
+	}
+	third := (data.ValidUntil - data.CreatedAt) / 3
+	if third >= uint64(RenewWithin/time.Second) {
+		return RenewWithin
+	}
+	return time.Duration(third) * time.Second
 }
 
 // Issue signs a claim for the holder, valid for days from now, and records it.

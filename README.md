@@ -69,9 +69,9 @@ Approving a holder signs their claim. On OpenZeppelin's identity contract only t
 | Status | Meaning |
 | --- | --- |
 | Waiting for them | You signed their claim, they haven't added it. They can't use the token yet. |
-| Active | A valid claim is on chain, with more than 30 days left. |
-| Renew | Their claim runs out within 30 days. |
-| Chase renewal | It runs out within 30 days, you signed the renewal, they haven't added it. |
+| Active | A valid claim is on chain, with more than 30 days left (for a claim shorter than 90 days, more than a third of its length). |
+| Renew | Their claim runs out within 30 days, or within a third of its length if that is shorter. |
+| Chase renewal | It runs out within that window, you signed the renewal, they haven't added it. |
 | Locked out | No valid claim on chain and none waiting for them. |
 | Cancelled | Cancelled on the issuer contract. |
 | Could not check | The network didn't answer. It never guesses that somebody is fine. |

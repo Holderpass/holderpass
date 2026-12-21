@@ -24,7 +24,6 @@ deciding whether to rely on it, read this before the README.
 - **The investor needs a G-address wallet,** and today that means one browser extension, Varial (formerly Freighter), on a computer. Smart-wallet (C-address) identities are refused.
 - **Only the first claim from this issuer on an identity is read** for a topic. An identity holding several claims from this issuer for one topic shows only the first.
 - **One RPC call or more per holder per page load.** A holder with many claims on their identity costs one call per claim. There is no cache and no limit on what a slow server can cost.
-- **A claim of 30 days or less always shows "Renew soon"**, because the renewal window is 30 days.
 - **The cancelled flag is extended once, when it is set** (to about 120 days), not when it is read. What happens when it is archived has not been tried; by Soroban's rules a check that needs it should fail, not pass. Claims signed before the cancellation stay dead either way. Tracked as roadmap 1.6.
 - **Rotating the signing key means re-approving everybody.**
 - **No recovery path** for a holder who loses their wallet.

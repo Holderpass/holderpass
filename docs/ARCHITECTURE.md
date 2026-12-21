@@ -114,7 +114,7 @@ independently reviewed.
 
 - **Lost updates** if two `holderpass serve` processes use one `holders.json` (checked 20 Dec 2026: both succeed, one holder remains). Fixed 21 Dec 2026 with a lock file; a network drive may not honour it.
 - **Slow or rate-limited pages** because every holder costs several RPC calls per page load, with no cache, and a holder with many claims costs one more call each.
-- **The 30-day renewal window** is longer than a short claim, so a 30-day claim shows "Renew" immediately.
+- **The 30-day renewal window** was longer than a short claim, so a 30-day claim showed "Renew" immediately. Fixed 21 Dec 2026: the window is the smaller of 30 days and a third of the claim's length.
 - **The contract against newer OpenZeppelin releases.** It is pinned to 0.8.0 with `soroban-sdk 28`, while the SDK and CLI have moved on (CI uses `stellar-cli 30.0.1`).
 - **An archived identity contract** has been tried on the investor page but not on the screen.
 - **Browser wallets change.** The page depends on one extension's API and name.

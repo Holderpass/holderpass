@@ -2,6 +2,7 @@ package desk
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -129,6 +130,54 @@ func TestStatus(t *testing.T) {
 				h.Stamp = &Stamp{Signature: tc.signed.Signature, Data: tc.signed.Data}
 			}
 			v := d.check(context.Background(), h)
+			if v.Status != tc.want {
+				t.Fatalf("got %v (%s), want %v", v.Status, v.Problem, tc.want)
+			}
+		})
+	}
+}
+
+// The renewal window is 30 days, or a third of the claim's length if that is
+// shorter, so a short claim is not "Renew soon" from the moment it is added.
+func TestRenewalWindowForShortClaims(t *testing.T) {
+	claimed := func(sig string, created, until time.Time) *chain.Claim {
+		t.Helper()
+		data, err := claim.EncodeData(claim.Data{CreatedAt: uint64(created.Unix()), ValidUntil: uint64(until.Unix())})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &chain.Claim{Scheme: 101, Signature: []byte(sig), Data: data}
+	}
+	// oddClaim builds the 16 bytes by hand, because EncodeData refuses a claim
+	// that ends before it starts, and the chain may still hold one.
+	oddClaim := func(sig string, created uint64, until time.Time) *chain.Claim {
+		data := binary.BigEndian.AppendUint64(nil, created)
+		data = binary.BigEndian.AppendUint64(data, uint64(until.Unix()))
+		return &chain.Claim{Scheme: 101, Signature: []byte(sig), Data: data}
+	}
+	cases := []struct {
+		name      string
+		installed *chain.Claim
+		want      Status
+	}{
+		{"a 30-day claim just added", claimed("on", now, now.Add(30*day)), Active},
+		{"a 30-day claim with 11 days left", claimed("on", now.Add(-19*day), now.Add(11*day)), Active},
+		{"a 30-day claim with 9 days left", claimed("on", now.Add(-21*day), now.Add(9*day)), RenewSoon},
+		{"a 1-day claim just added", claimed("on", now, now.Add(day)), Active},
+		{"a 1-day claim with 7 hours left", claimed("on", now.Add(-17*time.Hour), now.Add(7*time.Hour)), RenewSoon},
+		{"a 90-day claim just added", claimed("on", now, now.Add(90*day)), Active},
+		{"a 90-day claim with 31 days left", claimed("on", now.Add(-59*day), now.Add(31*day)), Active},
+		{"a 90-day claim with 29 days left", claimed("on", now.Add(-61*day), now.Add(29*day)), RenewSoon},
+		{"a year's claim with 31 days left", claimed("on", now.Add(-334*day), now.Add(31*day)), Active},
+		{"a year's claim with 29 days left", claimed("on", now.Add(-336*day), now.Add(29*day)), RenewSoon},
+		// Odd lengths from the chain fall back to 30 days rather than wrap round.
+		{"a claim created long ago with a minute left", oddClaim("on", 1, now.Add(time.Minute)), RenewSoon},
+		{"a claim created after it expires, a minute left", oddClaim("on", uint64(now.Add(day).Unix()), now.Add(time.Minute)), RenewSoon},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeChain{installed: tc.installed, valid: map[string]bool{"on": true}}
+			v := newDesk(t, f, nil).check(context.Background(), Holder{Identity: alice, Topic: 1})
 			if v.Status != tc.want {
 				t.Fatalf("got %v (%s), want %v", v.Status, v.Problem, tc.want)
 			}
