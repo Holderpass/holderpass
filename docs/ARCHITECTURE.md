@@ -73,9 +73,11 @@ entries succeeds, answers with the stored values, and lists the entries to resto
 transaction it returns; sending that transaction restores them first, at the sender's cost. A
 transaction that leaves an archived entry out of that list fails. Checked on testnet on 22 Dec 2026
 against two contracts whose instance and code had been archived: no error, no restore preamble,
-the stored value returned, both entries listed for restoring. So an archived cancelled flag should
-still read "cancelled", and a transfer that skips restoring it should fail; this has not been tried
-with the flag itself (roadmap 1.6). Claims signed before the cancellation stay dead regardless,
+the stored value returned, both entries listed for restoring. The contract test
+`a_cancellation_left_alone_past_its_lifetime_still_refuses_a_later_claim` does the same with the
+flag itself: after 140 days untouched, a claim signed after the cancellation is still refused as
+cancelled, and the flag comes back at the minimum lifetime, which shows it had been archived and
+was restored (roadmap 1.6). So the flag is not extended on read; it does not need to be. Claims signed before the cancellation stay dead regardless,
 because cancelling moves the nonce on.
 
 ## 6. The issuer's service

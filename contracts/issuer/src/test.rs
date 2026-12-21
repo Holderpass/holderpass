@@ -3,7 +3,7 @@ extern crate std;
 use ed25519_dalek::{Signer, SigningKey};
 use soroban_sdk::{
     contract, contractimpl,
-    testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke},
+    testutils::{storage::Persistent as _, Address as _, Ledger, MockAuth, MockAuthInvoke},
     Address, Bytes, BytesN, Env, IntoVal,
 };
 use stellar_tokens::rwa::identity_verification::claim_issuer::{
@@ -229,6 +229,89 @@ fn cancelling_twice_is_refused() {
     s.client.cancel(&s.alice, &KYC, &s.owner);
     assert!(s.client.try_cancel(&s.alice, &KYC, &s.owner).is_err());
     assert_eq!(s.client.nonce(&s.alice, &KYC), 1);
+}
+
+// ---- a cancellation nobody touches for months ----
+
+const DAY: u32 = 17_280;
+const STEP_DAYS: u32 = 20;
+
+impl Setup {
+    /// Moves the ledger on by STEP_DAYS, first keeping alive everything that
+    /// is read or extended in normal use: the contract, the allowed key, the
+    /// nonces. The cancelled flag is only extended when it is set, so nothing
+    /// here touches it.
+    fn wait_a_step(&self, still_fine: &Claim) {
+        let env = &self.env;
+        env.as_contract(&self.client.address, || {
+            env.storage().instance().extend_ttl(40 * DAY, 40 * DAY);
+        });
+        assert!(self.accepts(&self.bob, KYC, still_fine)); // reads the key and bob's nonce
+        self.client.nonce(&self.alice, &KYC); // reads alice's nonce
+        env.ledger().with_mut(|l| {
+            l.sequence_number += STEP_DAYS * DAY;
+            l.timestamp += u64::from(STEP_DAYS) * 24 * 60 * 60;
+        });
+    }
+
+    fn cancelled_flag_ttl(&self, identity: &Address, topic: u32) -> u32 {
+        let env = &self.env;
+        env.as_contract(&self.client.address, || {
+            env.storage()
+                .persistent()
+                .get_ttl(&crate::Key::Cancelled(identity.clone(), topic))
+        })
+    }
+}
+
+/// The flag lives about 120 days from the cancellation and reads do not extend
+/// it. Once the network archives it, a check that needs it must not pass: a
+/// claim signed after the cancellation (a renewal job that did not know) has
+/// the new nonce, so only the flag stands between it and the token.
+#[test]
+fn a_cancellation_left_alone_past_its_lifetime_still_refuses_a_later_claim() {
+    let s = Setup::new();
+    let still_fine = s.sign(&s.bob, KYC);
+    s.client.cancel(&s.alice, &KYC, &s.owner);
+    let renewed = s.sign(&s.alice, KYC);
+    assert!(!s.accepts(&s.alice, KYC, &renewed));
+
+    // Step until the flag has less than one step to live, then take that step.
+    let mut days = 0;
+    while s.cancelled_flag_ttl(&s.alice, KYC) >= STEP_DAYS * DAY {
+        s.wait_a_step(&still_fine);
+        days += STEP_DAYS;
+    }
+    s.wait_a_step(&still_fine);
+    days += STEP_DAYS;
+    assert!(
+        days > 120,
+        "the flag ran out after {days} days, expected about 120"
+    );
+
+    // The flag is now archived; everything else is alive.
+    assert!(s.accepts(&s.bob, KYC, &still_fine));
+    assert_eq!(s.client.nonce(&s.alice, &KYC), 1);
+
+    // Since Protocol 23 an archived entry is restored, with its value, by the
+    // call that needs it (the test host does the same). So the cancellation
+    // still holds.
+    let check =
+        s.client
+            .try_is_claim_valid(&s.alice, &KYC, &101, &renewed.signature, &renewed.data);
+    assert_eq!(
+        check,
+        Err(Ok(soroban_sdk::Error::from_contract_error(7004))),
+        "not refused as cancelled"
+    );
+    assert_eq!(s.client.try_is_cancelled(&s.alice, &KYC), Ok(Ok(true)));
+
+    // A restored entry starts at the minimum lifetime, far under a day here,
+    // which shows the flag really had been archived and was brought back.
+    assert!(
+        s.cancelled_flag_ttl(&s.alice, KYC) < DAY,
+        "the flag was never archived"
+    );
 }
 
 // ---- restoring ----

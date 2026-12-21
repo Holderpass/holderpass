@@ -43,8 +43,8 @@ what "done" means, and the check to run (`go test -race ./...`, `npm test`, `car
 11. **A `Secure` cookie behind a TLS proxy** (S). Done on 21 Dec 2026 (roadmap 1.8); not an issue any more.
 12. **Fail clearly when `serve` is given mainnet** (S). Done on 21 Dec 2026 (roadmap 1.9); not an issue any more.
 
-(1.3 caching and 1.6 the cancelled flag's lifetime are bigger and need a decision first; they are
-written up as discussions before they become issues.)
+(1.3 caching and 1.6 the cancelled flag's lifetime were bigger and needed a decision first; both were
+done on 21 and 22 Dec 2026.)
 
 ## Phase 2: OpenZeppelin moves (2)
 
@@ -73,7 +73,6 @@ written up as discussions before they become issues.)
 
 | Item | Why it waits |
 |---|---|
-| 1.3, 1.6 | need a decision or an investigation first |
 | 2.3, 2.4 | depend on 2.1 and 2.2 |
 | 3.2, 3.4 | a wallet and a smart-wallet design must be chosen |
 | 4.1, 4.2 | reminders need a delivery choice; "hold" changes the contract and both testnet scripts |
