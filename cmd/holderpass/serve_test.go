@@ -55,18 +55,16 @@ func TestServeRefuses(t *testing.T) {
 		args []string
 		env  func(string) string
 	}{
-		"investor page on mainnet": {[]string{"-network", "mainnet", "-issuer", issuer, "-rpc", "https://rpc.example", "-investor-page", "https://kyc.example/"}, env(seed, "", password)},
-		"investor page over http":  {append(append([]string{}, ok...), "-investor-page", "http://kyc.example/"), env(seed, "", password)},
-		"investor page not a URL":  {append(append([]string{}, ok...), "-investor-page", "javascript:alert(1)"), env(seed, "", password)},
-		"no network":               {[]string{"-issuer", issuer}, env(seed, "", password)},
-		"mainnet without an RPC":   {[]string{"-network", "mainnet", "-issuer", issuer}, env(seed, "", password)},
-		"no issuer":                {[]string{"-network", "testnet"}, env(seed, "", password)},
-		"issuer is a wallet":       {[]string{"-network", "testnet", "-issuer", identity}, env(seed, "", password)},
-		"secret pasted as issuer":  {[]string{"-network", "testnet", "-issuer", seed}, env(seed, "", password)},
-		"no signing key":           {ok, env("", "", password)},
-		"bad canceller key":        {ok, env(seed, "SNOTAKEY", password)},
-		"no password":              {ok, env(seed, "", "")},
-		"stray argument":           {append(append([]string{}, ok...), seed), env(seed, "", password)},
+		"investor page over http": {append(append([]string{}, ok...), "-investor-page", "http://kyc.example/"), env(seed, "", password)},
+		"investor page not a URL": {append(append([]string{}, ok...), "-investor-page", "javascript:alert(1)"), env(seed, "", password)},
+		"no network":              {[]string{"-issuer", issuer}, env(seed, "", password)},
+		"no issuer":               {[]string{"-network", "testnet"}, env(seed, "", password)},
+		"issuer is a wallet":      {[]string{"-network", "testnet", "-issuer", identity}, env(seed, "", password)},
+		"secret pasted as issuer": {[]string{"-network", "testnet", "-issuer", seed}, env(seed, "", password)},
+		"no signing key":          {ok, env("", "", password)},
+		"bad canceller key":       {ok, env(seed, "SNOTAKEY", password)},
+		"no password":             {ok, env(seed, "", "")},
+		"stray argument":          {append(append([]string{}, ok...), seed), env(seed, "", password)},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -76,6 +74,31 @@ func TestServeRefuses(t *testing.T) {
 			}
 			if strings.Contains(err.Error(), seed) {
 				t.Fatal("the error message contains a secret key")
+			}
+		})
+	}
+}
+
+// The screen has not been reviewed for real assets, so it refuses mainnet
+// however completely it is set up, and says why.
+func TestServeIsTestnetOnly(t *testing.T) {
+	seed := keypair.MustRandom().Seed()
+	env := func(k string) string {
+		return map[string]string{"HOLDERPASS_SIGNING_KEY": seed, "HOLDERPASS_ADMIN_PASSWORD": "correct horse battery staple"}[k]
+	}
+	for name, args := range map[string][]string{
+		"with an RPC":                     {"-network", "mainnet", "-issuer", issuer, "-rpc", "https://rpc.example"},
+		"without an RPC":                  {"-network", "mainnet", "-issuer", issuer},
+		"with an investor page":           {"-network", "mainnet", "-issuer", issuer, "-rpc", "https://rpc.example", "-investor-page", "https://kyc.example/"},
+		"with the testnet RPC by mistake": {"-network", "mainnet", "-issuer", issuer, "-rpc", "https://soroban-testnet.stellar.org"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := readServeSettings(args, env)
+			if err == nil {
+				t.Fatal("serve accepted mainnet")
+			}
+			if !strings.Contains(err.Error(), "testnet only") {
+				t.Fatalf("the refusal does not say why: %v", err)
 			}
 		})
 	}

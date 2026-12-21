@@ -18,7 +18,7 @@ import (
 	"github.com/stellar/go-stellar-sdk/strkey"
 )
 
-const serveUsage = `usage: holderpass serve -network testnet|mainnet -issuer C... [-rpc URL] [-data holders.json] [-listen 127.0.0.1:8787] [-investor-page URL]
+const serveUsage = `usage: holderpass serve -network testnet -issuer C... [-rpc URL] [-data holders.json] [-listen 127.0.0.1:8787] [-investor-page URL]
 
 Runs the issuer's screen. Keys and the password are read from the environment:
   HOLDERPASS_SIGNING_KEY     signs claims (S... secret key, allowed on the issuer contract)
@@ -76,15 +76,10 @@ func readServeSettings(args []string, getenv func(string) string) (*serveSetting
 			return nil, err
 		}
 	case "mainnet":
-		s.passphrase = network.PublicNetworkPassphrase
-		if s.rpc == "" {
-			return nil, errors.New("-rpc is required on mainnet: give the URL of a Stellar RPC server you trust")
-		}
-		if s.investorPage != "" {
-			return nil, errors.New("-investor-page works on testnet only for now")
-		}
+		// Not reviewed for real assets. Mainnet comes back with roadmap Phase 7.
+		return nil, errors.New("holderpass serve is testnet only: it has not had an independent review for real assets (see ROADMAP.md, Phase 7)")
 	default:
-		return nil, errors.New("-network must be testnet or mainnet")
+		return nil, errors.New("-network must be testnet")
 	}
 	if !strkey.IsValidContractAddress(s.issuer) {
 		return nil, errors.New("-issuer must be the address of your issuer contract (C...)")

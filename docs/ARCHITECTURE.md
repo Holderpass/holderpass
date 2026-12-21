@@ -127,7 +127,7 @@ between the issuer's machine and the ledger, bulk approval, and a holder file th
 
 ### What is overengineered?
 
-- Mainnet support in the command, untested and described as unsafe.
+- Mainnet support in the command, untested and described as unsafe. Removed from `serve` on 21 Dec 2026; `sign` keeps it for the wrong-network test.
 - A self-hosting path for the investor page that nobody has asked for.
 - Two testnet scripts that each take up to an hour on a first run. They are the evidence, so they stay.
 

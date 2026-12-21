@@ -160,7 +160,7 @@ Status: **Built** (code, tests and a testnet run), **Partial**, **Not built**.
 
 ### What is overengineered?
 
-- **Mainnet code paths.** `holderpass serve -network mainnet` exists (with a required `-rpc`) although the README says do not use mainnet. It is small, but it is a promise we have not tested.
+- **Mainnet code paths.** `holderpass serve -network mainnet` existed (with a required `-rpc`) although the README said do not use mainnet. Since 21 Dec 2026 it refuses, and says it is testnet only until Phase 7. `holderpass sign -network mainnet` still prints a claim, because the testnet check uses one to prove the issuer contract refuses a claim signed for another network.
 - **A self-hosting build for the investor page** and a `-investor-page` flag. Nobody has asked to host their own.
 - **A three-system release check** for a project with no users yet. It is cheap, and it proves the downloads run, so it stays.
 - **A separate cancel key.** More to explain, but it is the one security feature that matters most for a server-held key.

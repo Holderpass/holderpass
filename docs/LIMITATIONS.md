@@ -15,7 +15,7 @@ deciding whether to rely on it, read this before the README.
 
 ## Product limits
 
-- **Testnet only.** The command can be pointed at mainnet and the README says not to.
+- **Testnet only.** `holderpass serve` refuses mainnet. `holderpass sign -network mainnet` still prints a claim, because `scripts/check-against-openzeppelin.sh` uses one to prove the contract refuses a claim signed for another network; the README says not to use it otherwise.
 - **SEP-57 is a Draft** and OpenZeppelin's contracts are still changing. A release of either can break Holderpass.
 - **Pinned to OpenZeppelin `stellar-tokens` 0.8.0.** A token on 0.9 has not been tried.
 - **One issuer, one network, one file.** `holders.json` holds everything and is bound to one issuer contract.

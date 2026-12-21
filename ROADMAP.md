@@ -42,7 +42,7 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [ ] 1.6 Find out what happens to the cancelled flag after months untouched, with a test that moves the ledger forward past its lifetime. It is extended to about 120 days when set and not when read. Expected: a check that needs the archived entry fails rather than passes, and claims signed before the cancellation stay dead because the nonce moved. Prove it, and extend the flag when it is read if that is what it takes (M)
 - [ ] 1.7 Limit failed logins (for example five a minute) and test it (S)
 - [ ] 1.8 Mark the session cookie `Secure` when the service is told it sits behind a proxy that speaks TLS (S)
-- [ ] 1.9 Ignore a mainnet setting in `holderpass serve` until Phase 7, or make it fail with a clear message (S)
+- [x] 1.9 Ignore a mainnet setting in `holderpass serve` until Phase 7, or make it fail with a clear message (S, 2026-12-21: it fails and says why; `sign` keeps mainnet for the wrong-network test)
 
 ## Phase 2: it keeps working when OpenZeppelin moves
 
@@ -135,6 +135,7 @@ Only when everything above that is marked needed has been done and a real issuer
 - [ ] 7.3 The investor page tested with every wallet it lists (M)
 - [ ] 7.4 Signed release binaries (M)
 - [ ] 7.5 A docs site, once there is more than one way to run it (M)
+- [ ] 7.6 Let `holderpass serve` accept mainnet again, with a required `-rpc` the issuer trusts (S). It refuses mainnet since 21 Dec 2026 (item 1.9)
 
 ## Waits for a real need
 

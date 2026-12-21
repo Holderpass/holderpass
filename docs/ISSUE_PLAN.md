@@ -41,7 +41,7 @@ what "done" means, and the check to run (`go test -race ./...`, `npm test`, `car
 9. **Show an archived identity contract on the screen** (M).
 10. **Limit failed logins** (S). Test: the sixth attempt in a minute is refused even with the right password. *Good first issue.*
 11. **A `Secure` cookie behind a TLS proxy** (S). *Good first issue.*
-12. **Fail clearly when `serve` is given mainnet** (S).
+12. **Fail clearly when `serve` is given mainnet** (S). Done on 21 Dec 2026 (roadmap 1.9); not an issue any more.
 
 (1.3 caching and 1.6 the cancelled flag's lifetime are bigger and need a decision first; they are
 written up as discussions before they become issues.)
