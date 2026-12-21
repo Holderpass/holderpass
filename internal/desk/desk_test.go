@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -73,6 +74,7 @@ func newDesk(t *testing.T, f *fakeChain, canceller *keypair.Full) *Desk {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { d.Close() })
 	return d
 }
 
@@ -215,10 +217,14 @@ func TestHoldersSurviveARestart(t *testing.T) {
 	if err := d.Issue(context.Background(), alice, 1, "customer 118", 365); err != nil {
 		t.Fatal(err)
 	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
 	again, err := Open(d.cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer again.Close()
 	if h := again.holders(); len(h) != 1 || h[0].Reference != "customer 118" {
 		t.Fatalf("after restart: %+v", h)
 	}
@@ -229,16 +235,71 @@ func TestWillNotOpenAnotherIssuersFile(t *testing.T) {
 	if err := d.Issue(context.Background(), alice, 1, "", 365); err != nil {
 		t.Fatal(err)
 	}
+	// Closed first, so a refusal below comes from the issuer check and not
+	// from the lock.
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
 	for name, change := range map[string]func(*Config){
 		"other contract": func(c *Config) { c.Issuer = contractID(9) },
 		"other network":  func(c *Config) { c.Passphrase = network.PublicNetworkPassphrase },
 	} {
 		cfg := d.cfg
 		change(&cfg)
-		if _, err := Open(cfg); err == nil {
-			t.Fatalf("%s: opened a file that belongs to a different issuer", name)
+		_, err := Open(cfg)
+		if err == nil || !strings.Contains(err.Error(), "belongs to issuer") {
+			t.Fatalf("%s: want a refusal naming the other issuer, got %v", name, err)
 		}
 	}
+	// A refused Open must not keep the lock.
+	again, err := Open(d.cfg)
+	if err != nil {
+		t.Fatalf("the right issuer could not open the file after the refusals: %v", err)
+	}
+	again.Close()
+}
+
+// Two desks on one file each replace the other's writes, so the second one is
+// refused, and it says why in words an issuer can act on.
+func TestASecondDeskOnTheSameFileIsRefused(t *testing.T) {
+	d := newDesk(t, &fakeChain{acceptAll: true}, nil)
+	second, err := Open(d.cfg)
+	if err == nil {
+		second.Close()
+		t.Fatal("a second desk opened the same holders file")
+	}
+	if !strings.Contains(err.Error(), "already in use by another Holderpass") {
+		t.Fatalf("the refusal does not say what to do: %v", err)
+	}
+
+	// The first desk still works after the refusal.
+	if err := d.Issue(context.Background(), alice, 1, "", 365); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTheFileOpensAgainOnceTheFirstDeskIsClosed(t *testing.T) {
+	d := newDesk(t, &fakeChain{acceptAll: true}, nil)
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	again, err := Open(d.cfg)
+	if err != nil {
+		t.Fatalf("still refused after Close: %v", err)
+	}
+	again.Close()
+}
+
+// The lock is per file: two issuers' desks in one folder run side by side.
+func TestDesksOnDifferentFilesDoNotBlockEachOther(t *testing.T) {
+	d := newDesk(t, &fakeChain{acceptAll: true}, nil)
+	cfg := d.cfg
+	cfg.Path = filepath.Join(filepath.Dir(d.cfg.Path), "other.json")
+	other, err := Open(cfg)
+	if err != nil {
+		t.Fatalf("a desk on another file was refused: %v", err)
+	}
+	other.Close()
 }
 
 func TestCancel(t *testing.T) {

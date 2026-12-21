@@ -34,7 +34,7 @@ Documents, checks and housekeeping. Nothing here changes behaviour.
 
 Problems found by reading the code and trying it, all described in [`LIMITATIONS`](docs/LIMITATIONS.md).
 
-- [ ] 1.1 Two processes on one `holders.json` lose updates. Take a lock file for the life of the process and refuse to start if it is held (M)
+- [x] 1.1 Two processes on one `holders.json` lose updates. Take a lock file for the life of the process and refuse to start if it is held (M, 2026-12-21)
 - [ ] 1.2 A claim valid for 30 days or less shows "Renew soon" as soon as it is added. Make the renewal window the smaller of 30 days and a third of the claim's length, and test it (S)
 - [ ] 1.3 Status costs several RPC calls per holder per page load. Cache a status for a short time and cap the calls one page may make (M)
 - [ ] 1.4 A holder with thousands of claims costs one call each. Stop after a fixed number and say so on the screen (S)

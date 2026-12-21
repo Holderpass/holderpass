@@ -28,7 +28,7 @@ Go 1.25 (`claim`, `internal/chain`, `internal/desk`, `internal/web`, `cmd/holder
 11. **Cancelling moves the nonce on,** so claims signed before a cancellation stay dead after a restore.
 12. **The contract is tested against OpenZeppelin's real token on testnet** (`scripts/check-cancel-on-a-real-token.sh`) whenever claim checking, cancelling or restoring changes.
 13. **Testnet only, unaudited.** The README, the page and the screen say so. No mainnet claim without an independent review.
-14. **`holders.json` is written atomically** (temp file, sync, rename) and is bound to one issuer and network.
+14. **`holders.json` is written atomically** (temp file, sync, rename), is bound to one issuer and network, and is used by one process at a time: the desk holds an operating-system lock on `holders.json.lock` until it closes.
 15. **Pinned toolchains and actions.** Do not move `stellar-tokens` or `soroban-sdk` without running both testnet scripts.
 
 ## Where things live

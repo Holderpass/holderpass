@@ -119,7 +119,8 @@ type file struct {
 }
 
 type Desk struct {
-	cfg Config
+	cfg  Config
+	lock *fileLock // keeps the file to this process until Close
 
 	// write is held for the whole of Issue and Cancel, so they cannot
 	// interleave. mu only guards data.
@@ -128,10 +129,26 @@ type Desk struct {
 	data  file
 }
 
+// Open reads the holders file and keeps it to this process until Close. A
+// second Open of the same file, from this process or another, is refused.
 func Open(cfg Config) (*Desk, error) {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
+	l, err := lockFile(cfg.Path)
+	if err != nil {
+		return nil, err
+	}
+	d, err := read(cfg)
+	if err != nil {
+		l.release()
+		return nil, err
+	}
+	d.lock = l
+	return d, nil
+}
+
+func read(cfg Config) (*Desk, error) {
 	d := &Desk{cfg: cfg, data: file{Passphrase: cfg.Passphrase, Issuer: cfg.Issuer}}
 	raw, err := os.ReadFile(cfg.Path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -147,6 +164,11 @@ func Open(cfg Config) (*Desk, error) {
 		return nil, fmt.Errorf("%s belongs to issuer %s on %q; use another -data file for this one", cfg.Path, d.data.Issuer, d.data.Passphrase)
 	}
 	return d, nil
+}
+
+// Close lets another process open the file. The desk must not be used after.
+func (d *Desk) Close() error {
+	return d.lock.release()
 }
 
 func (d *Desk) holders() []Holder {

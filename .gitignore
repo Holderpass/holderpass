@@ -16,6 +16,7 @@
 
 # A local run of `holderpass serve`
 /holders.json
+/holders.json.lock
 
 # The investor page
 /investor/node_modules/

@@ -19,7 +19,7 @@ deciding whether to rely on it, read this before the README.
 - **SEP-57 is a Draft** and OpenZeppelin's contracts are still changing. A release of either can break Holderpass.
 - **Pinned to OpenZeppelin `stellar-tokens` 0.8.0.** A token on 0.9 has not been tried.
 - **One issuer, one network, one file.** `holders.json` holds everything and is bound to one issuer contract.
-- **One process only.** Two copies running against the same file lose updates (checked: both reported success, one holder remained).
+- **One process per file.** A second copy started on the same `holders.json` refuses to start, because two would lose each other's changes. The lock is the operating system's, so it goes away with the process, even after a crash. Two copies on two machines sharing a network drive are not protected: network file systems may not honour the lock.
 - **One password.** There are no accounts, roles or record of who approved whom.
 - **The investor needs a G-address wallet,** and today that means one browser extension, Varial (formerly Freighter), on a computer. Smart-wallet (C-address) identities are refused.
 - **Only the first claim from this issuer on an identity is read** for a topic. An identity holding several claims from this issuer for one topic shows only the first.

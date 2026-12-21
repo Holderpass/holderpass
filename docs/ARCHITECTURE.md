@@ -76,7 +76,7 @@ cancelling moves the nonce on.
 ## 6. The issuer's service
 
 - **`chain`** is the only code that talks to Stellar RPC. Reads are simulated and never submitted. A cancellation is simulated, then checked, then signed: the service refuses unless the RPC server asked for exactly one permission, for exactly that call, with no sub-calls, and a resource fee under 5 XLM.
-- **`desk`** is the logic. For each holder it asks: cancelled? which claim is installed? is it valid? is a newer one signed here that they have not added? Status (in order of urgency): unknown, locked out, waiting for holder, renewal waiting, renew soon, active, cancelled. It keeps `holders.json`, written atomically.
+- **`desk`** is the logic. For each holder it asks: cancelled? which claim is installed? is it valid? is a newer one signed here that they have not added? Status (in order of urgency): unknown, locked out, waiting for holder, renewal waiting, renew soon, active, cancelled. It keeps `holders.json`, written atomically, and holds an operating-system lock on `holders.json.lock` while it runs so a second process on the same file refuses to start.
 - **`web`** renders the pages, with a login, `SameSite=Strict` session cookies, cross-origin protection, a strict content security policy and a 16 kB request limit.
 - **`cmd/holderpass`** reads settings and starts it. Keys come only from the environment.
 
@@ -94,7 +94,7 @@ cancelling moves the nonce on.
 | One repository for the contract, service, page and package | they share test fixtures and versions; one release carries all of it | a contributor sees four languages |
 | Go for the service, JavaScript only where a browser requires it | one downloadable binary; the issuer needs no toolchain | the signing format exists in Go and in the contract's Rust, with no JavaScript copy |
 | Reuse OpenZeppelin's helpers in the contract | the check cannot drift from theirs | tied to their versions |
-| No database, one JSON file | one issuer, hundreds of holders at most | lost updates with two processes; no history across machines |
+| No database, one JSON file | one issuer, hundreds of holders at most | one process per file (a second refuses to start); no history across machines |
 | The chain is the source of truth | the screen cannot say someone is verified when they are not | every page load is network calls |
 | Link carries the claim after `#` | the web server never sees it | anyone who sees the link learns the holder was approved |
 | A cancel-only key | a key that lives on a server must not be able to approve | one more key to manage |
@@ -112,7 +112,7 @@ independently reviewed.
 
 ### What do you think would break?
 
-- **Lost updates** if two `holderpass serve` processes use one `holders.json` (checked 20 Dec 2026: both succeed, one holder remains).
+- **Lost updates** if two `holderpass serve` processes use one `holders.json` (checked 20 Dec 2026: both succeed, one holder remains). Fixed 21 Dec 2026 with a lock file; a network drive may not honour it.
 - **Slow or rate-limited pages** because every holder costs several RPC calls per page load, with no cache, and a holder with many claims costs one more call each.
 - **The 30-day renewal window** is longer than a short claim, so a 30-day claim shows "Renew" immediately.
 - **The contract against newer OpenZeppelin releases.** It is pinned to 0.8.0 with `soroban-sdk 28`, while the SDK and CLI have moved on (CI uses `stellar-cli 30.0.1`).

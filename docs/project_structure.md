@@ -26,6 +26,7 @@ holderpass/
 
   internal/chain/                 talks to Stellar RPC: reads the issuer and identity contracts, sends cancellations
   internal/desk/                  the issuer's work: who is approved, who needs chasing; keeps holders.json
+                                  (lock*.go: one process per file, with the code for each operating system)
   internal/web/                   the issuer's screen: server-rendered pages, login, security headers
     pages/*.html  pages/style.css the pages (embedded into the binary)
 
@@ -68,7 +69,7 @@ holderpass/
 
 ## Not in Git (by design)
 
-`holders.json` (a running issuer's list of holders), `.env*`, `*.key`, `bin/`, `dist/`,
+`holders.json` (a running issuer's list of holders) and its `holders.json.lock`, `.env*`, `*.key`, `bin/`, `dist/`,
 `contracts/*/target/`, `investor/node_modules/`, `investor/dist/`.
 
 ## Where a new thing goes

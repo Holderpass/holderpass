@@ -139,7 +139,7 @@ Status: **Built** (code, tests and a testnet run), **Partial**, **Not built**.
 
 ### What do you think would break?
 
-1. **Two copies running against one `holders.json`.** Checked on 20 Dec 2026 with two desks opened on the same file: both reported success and only one holder was on disk, because the second write replaced the first. One process is protected by a lock; two are not.
+1. **Two copies running against one `holders.json`.** Checked on 20 Dec 2026 with two desks opened on the same file: both reported success and only one holder was on disk, because the second write replaced the first. Fixed on 21 Dec 2026: the desk takes an operating-system lock on `holders.json.lock` for as long as it runs, and a second copy refuses to start and says why.
 2. **A claim valid for 30 days or less shows "Renew" the moment it is added.** The 30-day renewal window is longer than the claim. Checked on 20 Dec 2026 with a fresh 30-day claim.
 3. **Public RPC servers rate-limit.** Every holder costs several network calls on every page load, plus one per extra claim on their identity contract (2,001 calls for a holder with 2,000 claims, checked on 20 Dec 2026), and holders are checked four at a time with no cache. A long holder list will make the page slow and may hit limits.
 4. **An identity contract that nobody touches for a long time can be archived by the network.** The investor page tells the holder to contact the issuer; the issuer's screen has not been tried with an archived contract.
