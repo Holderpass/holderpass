@@ -10,7 +10,7 @@ deciding whether to rely on it, read this before the README.
 | Our claims are byte-identical to OpenZeppelin's | 9 vectors printed by OpenZeppelin's own code, and `scripts/check-against-openzeppelin.sh` against a deployed OpenZeppelin issuer on testnet | `stellar-tokens` versions other than 0.8.0 (the signed message is the same in 0.7.2 and 0.9.0-rc.1 when read from source, but nothing was run against them) |
 | Cancelling blocks one holder and not others | `scripts/check-cancel-on-a-real-token.sh`, on OpenZeppelin's unmodified token on testnet | the same on a token that is not OpenZeppelin's |
 | The investor page adds a claim with a real wallet | tried once with the Freighter extension (now Varial) on testnet | any other wallet, phones, smart wallets |
-| The screen's statuses are right | a table of 15 situations against a fake chain, and the real chain in the testnet scripts | long holder lists (each load checks at most 50); an archived identity read through the screen's own code (only a read of other archived contracts was tried, 22 Dec 2026) |
+| The screen's statuses are right | a table of 15 situations against a fake chain; on testnet, the screen's own reads of a real holder before and after a cancel and a restore (22 Dec 2026) | long holder lists (each load checks at most 50); an archived identity read through the screen's own code (only a read of other archived contracts was tried, 22 Dec 2026) |
 | It is secure | strict headers, constant-time login, refusal tests | **no independent review. No audit.** |
 
 ## Product limits

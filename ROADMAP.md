@@ -43,7 +43,7 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [x] 1.7 Limit failed logins (for example five a minute) and test it (S, 2026-12-21: five a minute for the whole screen)
 - [x] 1.8 Mark the session cookie `Secure` when the service is told it sits behind a proxy that speaks TLS (S, 2026-12-21: `-behind-tls-proxy`)
 - [x] 1.9 Ignore a mainnet setting in `holderpass serve` until Phase 7, or make it fail with a clear message (S, 2026-12-21: it fails and says why; `sign` keeps mainnet for the wrong-network test)
-- [ ] 1.10 Prove the screen's status reading against a real identity contract on testnet. The testnet scripts sign with `holderpass sign` and do the rest with stellar-cli, so the Go code that finds the issuer's claim (by OpenZeppelin's claim id since 2026-12-21) is tested only against a fake server and OpenZeppelin's vectors. Have `check-cancel-on-a-real-token.sh` read the holder through it before and after the cancel (M)
+- [x] 1.10 Prove the screen's status reading against a real identity contract on testnet. The testnet scripts sign with `holderpass sign` and do the rest with stellar-cli, so the Go code that finds the issuer's claim (by OpenZeppelin's claim id since 2026-12-21) is tested only against a fake server and OpenZeppelin's vectors. Have `check-cancel-on-a-real-token.sh` read the holder through it before and after the cancel (M, 2026-12-22: the script reads Alice and Bob through `internal/chain` at every step; on testnet the screen's reading matched the token's verdict each time, and asking for a wrong answer fails)
 
 ## Phase 2: it keeps working when OpenZeppelin moves
 

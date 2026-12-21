@@ -25,6 +25,7 @@ holderpass/
     *_test.go
 
   internal/chain/                 talks to Stellar RPC: reads the issuer and identity contracts, sends cancellations
+    testnet_test.go               reads a real holder the way the screen does; built only with -tags testnet, run by check-cancel-on-a-real-token.sh
   internal/desk/                  the issuer's work: who is approved, who needs chasing; keeps holders.json
                                   (lock*.go: one process per file, with the code for each operating system)
   internal/web/                   the issuer's screen: server-rendered pages, login, security headers
@@ -47,7 +48,7 @@ holderpass/
 
   scripts/
     check-against-openzeppelin.sh      deploys OpenZeppelin's example issuer to testnet and checks our signatures against it
-    check-cancel-on-a-real-token.sh    deploys OpenZeppelin's token and shows cancelling blocks one holder
+    check-cancel-on-a-real-token.sh    deploys OpenZeppelin's token, shows cancelling blocks one holder, and reads each step through the screen's code
     check_roadmap.py                   fails CI when a change neither updates ROADMAP.md nor says why not
     test_check_roadmap.py              tests for that check, using throwaway git repositories
 

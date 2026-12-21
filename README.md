@@ -133,7 +133,9 @@ This is what it did to OpenZeppelin's unmodified RWA token (v0.8.0) on testnet o
 | Alice sends Bob a token, still holding only her old claim | blocked |
 | Alice gets a new claim and sends Bob a token | [allowed](https://stellar.expert/explorer/testnet/tx/a8614141473561d7fc5da5ecbc8ecbda5d8f44d6687627f2aa9bbf41b5e13dda) |
 
-Blocked transfers fail in simulation with OpenZeppelin's `IdentityVerificationFailed` (304), so they never become transactions and have no link. To run all of it yourself, against contracts you deploy:
+Blocked transfers fail in simulation with OpenZeppelin's `IdentityVerificationFailed` (304), so they never become transactions and have no link.
+
+At each step the script also reads the holder through the issuer's screen's own Go code (`internal/chain/testnet_test.go`). On a run on 22 Dec 2026 it read Alice as valid, then cancelled (Bob still valid), then as holding a claim that is no longer accepted after the restore, then valid again with her new claim: each time the same answer the token gave. To run all of it yourself, against contracts you deploy:
 
 ```sh
 ./scripts/check-cancel-on-a-real-token.sh

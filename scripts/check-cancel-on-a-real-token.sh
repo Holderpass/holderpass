@@ -129,6 +129,18 @@ report() { # report <passed 0|1> <result> <description> [link]
 }
 link_in() { grep -oE 'https://stellar.expert/explorer/testnet/tx/[0-9a-f]+' <<<"$1" | tail -1 || true; }
 
+# screen_reads <person> <valid|cancelled|stale>: reads the holder through the
+# Go code the issuer's screen uses (internal/chain, testnet_test.go).
+screen_reads() {
+  local out ok=0
+  if ! out=$(cd "$here" && HOLDERPASS_ISSUER="$issuer" HOLDERPASS_IDENTITY="${identity[$1]}" HOLDERPASS_WANT="$2" \
+    go test -tags testnet -count=1 -run '^TestReadARealHolder$' ./internal/chain/ 2>&1); then
+    ok=1
+    printf '%s\n' "$out" | grep -E 'read |testnet_test' | head -3
+  fi
+  report "$ok" "$2" "The screen reads ${1^}"
+}
+
 # send <allowed|blocked> <from> <to>
 send() {
   local want=$1 from=$2 to=$3 out got
@@ -155,10 +167,13 @@ change() { # change <cancel|restore> <person>: cancel with the guard key, restor
 
 echo
 echo "Everyone has passed KYC"
+screen_reads alice valid
 send allowed alice bob
 echo
 echo "Alice fails a sanctions check"
 change cancel alice
+screen_reads alice cancelled
+screen_reads bob valid
 send blocked alice bob
 send blocked bob alice
 send allowed bob carol
@@ -175,9 +190,11 @@ fi
 echo
 echo "Alice is cleared"
 change restore alice
+screen_reads alice stale
 send blocked alice bob
 stamp alice
 report 0 "done" "Alice gets a new claim"
+screen_reads alice valid
 send allowed alice bob
 
 echo
