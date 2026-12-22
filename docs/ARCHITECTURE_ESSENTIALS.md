@@ -21,8 +21,8 @@ Go 1.25 (`claim`, `internal/chain`, `internal/desk`, `internal/web`, `cmd/holder
 4. **A claim is signed only after the issuer contract confirms it would accept it** (`Issue` asks `is_claim_valid` first). Nothing is stored otherwise.
 5. **No personal data** on chain, in a claim payload, in a link, in a log, or in `holders.json`. The reference field is for a number.
 6. **Secrets stay in the environment.** Keys and the password never go into logs, errors, links, files or flag-parse messages (flag errors never quote the value).
-7. **The service signs only what it expects.** Before signing a cancellation it checks exactly one permission, for exactly that call, no sub-calls, fee under 5 XLM.
-8. **The investor page opens a wallet for exactly one call:** `add_claim` on the identity in the link, with exactly the claim in the link, one permission, no sub-invocations, same source account, fee under 5 XLM. Anything wider is a vulnerability. Every refusal has a test.
+7. **The service signs only what it expects.** Before signing a cancellation it checks exactly one permission, for exactly that call, no sub-calls, fee of at most 200 XLM. That limit is for testnet only.
+8. **The investor page opens a wallet for exactly one call:** `add_claim` on the identity in the link, with exactly the claim in the link, one permission, no sub-invocations, same source account, fee of at most 200 XLM (testnet only). Anything wider is a vulnerability. Every refusal has a test.
 9. **The link carries the claim after `#`,** which browsers do not send to the server hosting the page. Never move it into the path or query.
 10. **The cancel key can only cancel.** It cannot approve, restore, allow keys or name another canceller. Each of these has a refusal test.
 11. **Cancelling moves the nonce on,** so claims signed before a cancellation stay dead after a restore.

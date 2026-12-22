@@ -7,7 +7,10 @@ export const RPC = "https://soroban-testnet.stellar.org";
 
 const SCHEME = 101; // Ed25519, in OpenZeppelin's numbering
 const URI = "https://github.com/Holderpass/holderpass";
-const MAX_FEE = 50_000_000n; // 5 XLM. A real add_claim costs a small fraction of this.
+// The most the wallet may be asked to pay. A testnet figure: testnet's storage fees rose about two
+// hundred times in December 2026 (a first add_claim was quoted 28 XLM, and up to 48 was charged)
+// and its XLM is free. This page needs a much lower limit before it ever works on mainnet.
+const MAX_FEE = 2_000_000_000n; // 200 XLM, in stroops
 
 /** An error whose message is written for the investor to read. */
 export class Explained extends Error {}
@@ -174,7 +177,6 @@ function checkBeforeSigning(tx, claim, address) {
     args.args.every((arg, i) => arg.toXDR("base64") === call.args[i].toXDR("base64"));
 
   if (tx.source !== address) refuse("a different account");
-  if (BigInt(tx.fee) > MAX_FEE) refuse("a fee over 5 XLM");
   if (tx.operations.length !== 1) refuse("extra operations");
   const op = tx.operations[0];
   if (op.type !== "invokeHostFunction" || op.source) refuse("a different operation");
@@ -186,4 +188,8 @@ function checkBeforeSigning(tx, claim, address) {
     refuse("permission for a different call");
   }
   if (rootInvocation.subInvocations.length !== 0) refuse("permission to do something else as well");
+  // Last, so a link that asks for more is told so even when its fee is also high.
+  if (BigInt(tx.fee) > MAX_FEE) {
+    throw new Explained("The network fee for this is more than the 200 XLM this page allows, so your wallet was not opened and nothing was sent. Try again later, or tell the company that sent you the link.");
+  }
 }

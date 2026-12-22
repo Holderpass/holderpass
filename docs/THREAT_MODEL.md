@@ -33,8 +33,8 @@ independent review.
 | Threat | Defence | What is left |
 |---|---|---|
 | A holder's link is forwarded | the link carries the claim after `#`, so no web server logs it; it can only be added to the identity it names | whoever sees the link knows that identity was approved |
-| The RPC server lies about a cancellation's permissions | the service refuses unless exactly one permission is requested, for exactly the cancel call, with no sub-calls and a fee under 5 XLM | a lie about status still misleads the screen |
-| The RPC server lies to the investor page | the page rebuilds the call itself and refuses anything other than one `add_claim` with the exact arguments, one permission, same source account, fee under 5 XLM; it rejects a wallet's reply that is a different transaction | the page can be told a claim is "ready" when it is not; the wallet shows the real call |
+| The RPC server lies about a cancellation's permissions | the service refuses unless exactly one permission is requested, for exactly the cancel call, with no sub-calls and a fee of at most 200 XLM | it can make the key pay up to 200 XLM of test money, and a lie about status still misleads the screen |
+| The RPC server lies to the investor page | the page rebuilds the call itself and refuses anything other than one `add_claim` with the exact arguments, one permission, same source account, fee of at most 200 XLM; it rejects a wallet's reply that is a different transaction | the page can be told a claim is "ready" when it is not; the wallet shows the real call |
 | A fake or modified investor page | the page is served from GitHub Pages and built by CI; the `-investor-page` flag lets an issuer host their own | a user who opens a look-alike page can be tricked; the wallet shows the call before signing |
 | CSRF against the screen | session cookie is `SameSite=Strict`, and Go's cross-origin protection rejects cross-site POSTs | none known |
 | Script injection into the screen | pages are server-rendered with escaping and a content security policy | a future template that bypasses escaping |

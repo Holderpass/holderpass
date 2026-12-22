@@ -29,10 +29,13 @@ var (
 const (
 	ed25519Scheme = 101
 
-	// The most we will pay in resource fees for one cancellation. A cancel
-	// costs a small fraction of this; the fee is quoted by the RPC server,
-	// and a dishonest one must not be able to empty the key with it.
-	maxResourceFee = 5 * 10_000_000 // 5 XLM, in stroops
+	// The most we will pay in resource fees for one cancellation. The fee is
+	// quoted by the RPC server, and a dishonest one must not be able to empty
+	// the key with it. This is a testnet figure: testnet's storage fees rose
+	// about two hundred times in December 2026 (a first cancellation was quoted
+	// 117 XLM) and its XLM is free. Mainnet needs its own, much lower limit
+	// before serve may accept it (ROADMAP 7.6).
+	maxResourceFee = 200 * 10_000_000 // 200 XLM, in stroops
 
 	requestTimeout = 20 * time.Second
 	confirmTimeout = 90 * time.Second

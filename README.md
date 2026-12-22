@@ -101,7 +101,7 @@ npm run build        # -> investor/dist
 holderpass serve -network testnet -issuer <issuer> -investor-page https://kyc.example.com/
 ```
 
-A page that asks people to sign things from a link deserves suspicion, so this one will only ever open the wallet for one thing: a call to `add_claim` on the identity contract in the link, with exactly the claim in the link, authorising nothing else, for a fee under 5 XLM. If a contract tries to get a token transfer or any other permission signed along with it, the wallet is never opened. Those cases are in `investor/test/`.
+A page that asks people to sign things from a link deserves suspicion, so this one will only ever open the wallet for one thing: a call to `add_claim` on the identity contract in the link, with exactly the claim in the link, authorising nothing else, for a fee of at most 200 XLM (a testnet figure: fees are normally far below it, but they have risen about two hundred times before, and test XLM is free). If a contract tries to get a token transfer or any other permission signed along with it, the wallet is never opened. Those cases are in `investor/test/`.
 
 For now it works on testnet, with Varial (formerly Freighter), for identity contracts owned by an ordinary (G...) account.
 

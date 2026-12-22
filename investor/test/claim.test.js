@@ -99,6 +99,32 @@ test("adds the claim when the transaction is exactly that", async () => {
   assert.match(done, /^[0-9a-f]{64}$/);
 });
 
+// Testnet's storage fees rose about two hundred times in December 2026. A first add_claim was
+// quoted 27.9 XLM, and up to 48 XLM was charged.
+test("opens the wallet for an honest claim at testnet's high fees", async () => {
+  const net = network({ auth: honest(), fee: "480000000" });
+  const w = wallet();
+  await addClaim(net, claim, w);
+  assert.equal(w.asked.length, 1);
+});
+
+test("a fee over the limit is described as a fee, not as a scam", async () => {
+  const net = network({ auth: honest(), fee: "2500000000" });
+  const w = wallet();
+  await assert.rejects(addClaim(net, claim, w), (e) => {
+    assert.match(e.message, /network fee/i);
+    assert.match(e.message, /200 XLM/);
+    assert.doesNotMatch(e.message, /do not sign/i);
+    return true;
+  });
+  assert.equal(w.asked.length, 0);
+});
+
+test("a link that asks for more is still called out when its fee is also high", async () => {
+  const net = network({ auth: [...honest(), bySource(drain())], fee: "2500000000" });
+  await assert.rejects(addClaim(net, claim, wallet()), /do not sign/i);
+});
+
 const native = S.Asset.native().contractId(TESTNET);
 const drain = () =>
   invocation(argsOf(native, "transfer",
@@ -113,7 +139,7 @@ const traps = {
   "the permission is for another contract": { auth: [bySource(invocation(argsOf(fixture.issuer, "add_claim", ...call().args)))] },
   "the permission is for another claim": { auth: [bySource(invocation(argsOf(claim.identity, "add_claim", S.nativeToScVal(2, { type: "u32" }))))] },
   "no permission is asked for, so anyone could be the owner": { auth: [] },
-  "the fee is enormous": { auth: honest(), fee: "900000000" },
+  "the fee is enormous": { auth: honest(), fee: "2500000000" },
 };
 for (const [name, answer] of Object.entries(traps)) {
   test(`never opens the wallet if ${name}`, async () => {

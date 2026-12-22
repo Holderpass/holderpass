@@ -401,7 +401,7 @@ func TestCancelErrors(t *testing.T) {
 		{"already cancelled", func(string, []xdr.ScVal) map[string]any { return fails("HostError: Error(Contract, #7005)") }, ErrAlreadyCancelled},
 		{"key is not the canceller", func(string, []xdr.ScVal) map[string]any { return fails("HostError: Error(Contract, #7007)") }, ErrNotCanceller},
 		{"server quotes a huge fee", func(fn string, a []xdr.ScVal) map[string]any {
-			return simulatedCancel(t, "90000000000", sourceAuth(t, fn, a))
+			return simulatedCancel(t, "2000000001", sourceAuth(t, fn, a)) // one stroop over 200 XLM
 		}, ErrRefusedToSign},
 		{"server adds a nested permission", func(fn string, a []xdr.ScVal) map[string]any {
 			return simulatedCancel(t, "100000", sourceAuth(t, fn, a, transfer))
@@ -425,6 +425,21 @@ func TestCancelErrors(t *testing.T) {
 				t.Fatal("a transaction was sent")
 			}
 		})
+	}
+}
+
+// Testnet's storage fees rose about two hundred times in December 2026, and a first cancellation
+// was quoted 117 XLM.
+func TestCancelAtHighNetworkFeesIsStillSigned(t *testing.T) {
+	f := &fakeRPC{t: t, txStatus: "SUCCESS"}
+	f.simulate = func(_, function string, args []xdr.ScVal) map[string]any {
+		return simulatedCancel(t, "1173503297", sourceAuth(t, function, args))
+	}
+	if _, err := f.client().Cancel(context.Background(), keypair.MustRandom(), identityID, 1); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.sent) != 1 {
+		t.Fatalf("sent %d transactions, want 1", len(f.sent))
 	}
 }
 

@@ -11,11 +11,11 @@ The rest of the documentation: [`PRD`](docs/PRD.md), [`ARCHITECTURE`](docs/ARCHI
 [`ESSENTIALS`](docs/ARCHITECTURE_ESSENTIALS.md), [`structure`](docs/project_structure.md),
 [`LIMITATIONS`](docs/LIMITATIONS.md), [`THREAT_MODEL`](docs/THREAT_MODEL.md).
 
-## Where it stands (20 December 2026)
+## Where it stands (22 December 2026)
 
 Built, tested, and run on testnet: signing in OpenZeppelin's exact format, the issuer contract with
-cancel and restore, the issuer's screen, the investor page, tagged releases. Not built: anything
-under the phases below. Testnet only, unaudited, no outside user yet.
+cancel and restore, the issuer's screen, the investor page, tagged releases, and all of Phase 1.
+Not built: the rest of the phases below. Testnet only, unaudited, no outside user yet.
 
 ## Phase 0: the project is easy to enter
 
@@ -44,6 +44,8 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [x] 1.8 Mark the session cookie `Secure` when the service is told it sits behind a proxy that speaks TLS (S, 2026-12-21: `-behind-tls-proxy`)
 - [x] 1.9 Ignore a mainnet setting in `holderpass serve` until Phase 7, or make it fail with a clear message (S, 2026-12-21: it fails and says why; `sign` keeps mainnet for the wrong-network test)
 - [x] 1.10 Prove the screen's status reading against a real identity contract on testnet. The testnet scripts sign with `holderpass sign` and do the rest with stellar-cli, so the Go code that finds the issuer's claim (by OpenZeppelin's claim id since 2026-12-21) is tested only against a fake server and OpenZeppelin's vectors. Have `check-cancel-on-a-real-token.sh` read the holder through it before and after the cancel (M, 2026-12-22: the script reads Alice and Bob through `internal/chain` at every step; on testnet the screen's reading matched the token's verdict each time, and asking for a wrong answer fails)
+- [x] 1.11 Testnet's storage fees rose about two hundred times, so the 5 XLM fee limit refused an investor's first claim and the screen's Cancel button. Raise it to 200 XLM, give a high fee its own message instead of the scam warning, and test both (S, 2026-12-22: fees returned to normal the same day; the higher limit is for the next time)
+- [ ] 1.12 Release the fee limit: v0.1.0's binary still has 5 XLM, so it would refuse to cancel if fees rose again (S, needs the owner's yes)
 
 ## Phase 2: it keeps working when OpenZeppelin moves
 
@@ -136,7 +138,7 @@ Only when everything above that is marked needed has been done and a real issuer
 - [ ] 7.3 The investor page tested with every wallet it lists (M)
 - [ ] 7.4 Signed release binaries (M)
 - [ ] 7.5 A docs site, once there is more than one way to run it (M)
-- [ ] 7.6 Let `holderpass serve` accept mainnet again, with a required `-rpc` the issuer trusts (S). It refuses mainnet since 21 Dec 2026 (item 1.9)
+- [ ] 7.6 Let `holderpass serve` accept mainnet again, with a required `-rpc` the issuer trusts (S). It refuses mainnet since 21 Dec 2026 (item 1.9). Set a much lower fee limit for mainnet, in the service and in the investor page (item 1.11)
 
 ## Waits for a real need
 
@@ -153,4 +155,5 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | Fee limit raised for testnet's high fees: 1.11 done, 1.12 added, 7.6 widened; "Where it stands" brought up to date |
 | 2026-12-20 | Rewritten into phases; 0.1 to 0.3 and 0.7 done. Earlier content (Works today / Next / Later / Not planned) is folded in and the sketches kept |

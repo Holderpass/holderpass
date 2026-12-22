@@ -82,7 +82,7 @@ because cancelling moves the nonce on.
 
 ## 6. The issuer's service
 
-- **`chain`** is the only code that talks to Stellar RPC. Reads are simulated and never submitted. The issuer's claim on an identity is found the way OpenZeppelin's `verify_identity` finds it: list the ids for the topic, and read only the one `generate_claim_id` makes from this issuer and topic. A cancellation is simulated, then checked, then signed: the service refuses unless the RPC server asked for exactly one permission, for exactly that call, with no sub-calls, and a resource fee under 5 XLM.
+- **`chain`** is the only code that talks to Stellar RPC. Reads are simulated and never submitted. The issuer's claim on an identity is found the way OpenZeppelin's `verify_identity` finds it: list the ids for the topic, and read only the one `generate_claim_id` makes from this issuer and topic. A cancellation is simulated, then checked, then signed: the service refuses unless the RPC server asked for exactly one permission, for exactly that call, with no sub-calls, and a resource fee of at most 200 XLM (a testnet figure; see [limitations](LIMITATIONS.md)).
 - **`desk`** is the logic. For each holder it asks: cancelled? which claim is installed? is it valid? is a newer one signed here that they have not added? Status (in order of urgency): unknown, locked out, waiting for holder, renewal waiting, renew soon, active, cancelled. The list reuses a holder's status for a minute and checks at most 50 holders a load; a holder's own page always checks; a failed check is never kept, and approving, renewing or cancelling drops the saved status (a per-holder counter stops a check that overlapped the change from being kept). It keeps `holders.json`, written atomically, and holds an operating-system lock on `holders.json.lock` while it runs so a second process on the same file refuses to start.
 - **`web`** renders the pages, with a login limited to five wrong passwords a minute for the whole screen, `SameSite=Strict` session cookies, cross-origin protection, a strict content security policy and a 16 kB request limit.
 - **`cmd/holderpass`** reads settings and starts it. Keys come only from the environment.
@@ -92,7 +92,7 @@ because cancelling moves the nonce on.
 - `claim.js` has everything about a claim and no page code. `freighter.js` connects the wallet. `main.js` is the screen.
 - The link's data is in the part after `#`. `parseLink` refuses anything incomplete.
 - `lookUp` asks the chain where the claim stands, with no wallet.
-- `addClaim` builds the call, simulates it, and calls `checkBeforeSigning`: same source account, fee under 5 XLM, one operation, the exact function and arguments, exactly one permission for exactly that call, no sub-invocations. It then refuses if the wallet returns a different transaction from the one it built.
+- `addClaim` builds the call, simulates it, and calls `checkBeforeSigning`: same source account, one operation, the exact function and arguments, exactly one permission for exactly that call, no sub-invocations, and last a fee of at most 200 XLM, which has its own message. It then refuses if the wallet returns a different transaction from the one it built.
 
 ## 8. Architecture decisions
 

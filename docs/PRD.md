@@ -101,7 +101,7 @@ Status: **Built** (code, tests and a testnet run), **Partial**, **Not built**.
 
 - **A claim is signed only after the issuer contract confirms it would accept it.**
 - **No personal data anywhere.** The "reference" field is for a number, and the screen says so.
-- **The investor page opens a wallet for one call only.** It checks the call, its arguments, the source account, the fee (under 5 XLM) and that no other permission is attached.
+- **The investor page opens a wallet for one call only.** It checks the call, its arguments, the source account, the fee (at most 200 XLM, a testnet figure) and that no other permission is attached.
 - **The cancel key can only cancel.** It cannot approve, restore or change keys.
 - **A holder that could not be checked is never shown as fine.**
 - **The signing key and the passwords never appear in logs, errors, links or the file `holders.json`.**
