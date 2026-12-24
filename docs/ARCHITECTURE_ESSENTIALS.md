@@ -11,7 +11,7 @@ The decisions that must not be broken by a change. Full reasoning is in
 
 ## Stack
 
-Go 1.26 (`claim`, `internal/chain`, `internal/desk`, `internal/web`, `cmd/holderpass`) | Rust, `soroban-sdk 28`, `stellar-tokens`/`stellar-access`/`stellar-macros` pinned to `=0.8.0` (`contracts/issuer`) | plain JavaScript, `@stellar/stellar-sdk 17`, `@stellar/freighter-api 6`, esbuild (`investor/`) | GitHub Actions, actions pinned to commit SHAs.
+Go 1.26 (`claim`, `internal/chain`, `internal/desk`, `internal/web`, `cmd/holderpass`) | Rust, `soroban-sdk 28`, `stellar-tokens`/`stellar-access`/`stellar-macros` pinned to `=0.8.0` (`contracts/issuer`) | plain JavaScript, `@stellar/stellar-sdk 17`, `@stellar/varial-sdk 7`, esbuild (`investor/`) | GitHub Actions, actions pinned to commit SHAs.
 
 ## Invariants
 

@@ -39,7 +39,7 @@ holderpass/
   investor/                       the page an investor opens to add their claim (static, no backend)
     index.html  style.css
     src/claim.js                  everything about a claim; no wallet and no page code, so it runs under node --test
-    src/freighter.js              connects the wallet (Varial, formerly Freighter)
+    src/wallet.js                 connects the wallet (Varial, formerly Freighter)
     src/main.js                   the page itself
     build.js                      bundles it into investor/dist
     test/  testdata/link.json     tests; the link fixture is shared with the Go tests

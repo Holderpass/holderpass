@@ -26,7 +26,7 @@ re-reads it: a holder's page every time, the list at most a minute later.
 |---|---|---|
 | Command and service | Go 1.26, `go-stellar-sdk`, standard library HTTP and `html/template` | one binary the issuer downloads and runs; no install step |
 | Issuer contract | Rust, `soroban-sdk 28`, `stellar-tokens`, `stellar-access` and `stellar-macros` pinned to 0.8.0 | reuses OpenZeppelin's own claim helpers, so verification matches theirs |
-| Investor page | plain JavaScript, `@stellar/stellar-sdk 17`, `@stellar/freighter-api 6`, bundled by esbuild | wallets only run in a browser; no framework needed for one screen |
+| Investor page | plain JavaScript, `@stellar/stellar-sdk 17`, `@stellar/varial-sdk 7`, bundled by esbuild | wallets only run in a browser; no framework needed for one screen |
 | Tests | `go test -race`, `cargo test`, `node --test` | no extra tools |
 | Format vectors | a small Rust program (`testdata/oz-vectors`) that prints OpenZeppelin's own answers | the Go tests compare against the real implementation, not our reading of it |
 | CI | GitHub Actions: gofmt, vet, `go mod tidy -diff`, tests; contract fmt, clippy, tests, wasm build; page tests and build | actions pinned to commit SHAs |
@@ -89,7 +89,7 @@ because cancelling moves the nonce on.
 
 ## 7. The investor page
 
-- `claim.js` has everything about a claim and no page code. `freighter.js` connects the wallet. `main.js` is the screen.
+- `claim.js` has everything about a claim and no page code. `wallet.js` connects the wallet. `main.js` is the screen.
 - The link's data is in the part after `#`. `parseLink` refuses anything incomplete.
 - `lookUp` asks the chain where the claim stands, with no wallet.
 - `addClaim` builds the call, simulates it, and calls `checkBeforeSigning`: same source account, one operation, the exact function and arguments, exactly one permission for exactly that call, no sub-invocations, and last a fee of at most 200 XLM, which has its own message. It then refuses if the wallet returns a different transaction from the one it built.

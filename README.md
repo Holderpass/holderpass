@@ -87,7 +87,7 @@ Approving a holder signs their claim. On OpenZeppelin's identity contract only t
 
 <img src="docs/investor-page.jpg" alt="The investor page: You've been verified, with the wallet it is for, the expiry date, and one button: Add with Varial (Freighter)" width="600">
 
-An investor shouldn't need a terminal to finish KYC. `investor/` is a static page: they open the link from your screen, press one button, approve in Varial (the wallet formerly called Freighter), and they can hold the token. On testnet, with the real extension: [the investor adds their claim](https://stellar.expert/explorer/testnet/tx/2d83905b4d8692be684895533c7396fdf4e75d88938fff33cfa57ba71adf5fe3), then [OpenZeppelin's token lets them receive it](https://stellar.expert/explorer/testnet/tx/0f49d4650167e95f212939d049443f0fad455e2c9332cadce8dff8290573e42e).
+An investor shouldn't need a terminal to finish KYC. `investor/` is a static page: they open the link from your screen, press one button, approve in Varial (the wallet formerly called Freighter), and they can hold the token. On testnet, with the real extension (before the page moved to `@stellar/varial-sdk` on 24 December): [the investor adds their claim](https://stellar.expert/explorer/testnet/tx/2d83905b4d8692be684895533c7396fdf4e75d88938fff33cfa57ba71adf5fe3), then [OpenZeppelin's token lets them receive it](https://stellar.expert/explorer/testnet/tx/0f49d4650167e95f212939d049443f0fad455e2c9332cadce8dff8290573e42e).
 
 It is live at https://holderpass.github.io/holderpass/, published from this repository, and on testnet `holderpass serve` links to it with no setup.
 

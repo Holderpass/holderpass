@@ -1,6 +1,6 @@
 import * as S from "@stellar/stellar-sdk";
 import { parseLink, lookUp, addClaim, Explained, RPC } from "./claim.js";
-import { connect, short } from "./freighter.js";
+import { connect, short } from "./wallet.js";
 
 const $ = (id) => document.getElementById(id);
 const server = new S.rpc.Server(RPC);
