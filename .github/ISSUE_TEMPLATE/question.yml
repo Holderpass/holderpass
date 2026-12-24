@@ -1,0 +1,15 @@
+name: Question
+description: Ask how something works
+labels: [question]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: Never paste a secret key or a password.
+    validations:
+      required: true
+  - type: textarea
+    id: looked
+    attributes:
+      label: Where you already looked

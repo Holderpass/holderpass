@@ -1,0 +1,33 @@
+name: Bug report
+description: Something does not work, or a screen says something that is not true
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Never paste a secret key (it starts with S) or a password. Holder names do not belong here."
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part
+      options: [Issuer screen, Investor page, The holderpass command, Issuer contract, Not sure]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release or commit you used.
+    validations:
+      required: true
+  - type: input
+    id: wallet
+    attributes:
+      label: Wallet, browser and operating system
+      description: Only if the problem is on the investor page.
