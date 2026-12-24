@@ -1,8 +1,19 @@
 # Holderpass
 
-Issue KYC claims for regulated tokens on Stellar.
+**Issue, renew and cancel KYC claims for regulated tokens on Stellar.**
 
-Tokens built on OpenZeppelin's Stellar RWA contracts ([SEP-57](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0057.md)) only let a wallet hold them if a trusted issuer has signed a claim saying the holder passed KYC. OpenZeppelin provides the contracts that check those claims. Holderpass is for the other side: the issuer who has to sign them and keep them up to date.
+[![CI](https://github.com/Holderpass/holderpass/actions/workflows/ci.yml/badge.svg)](https://github.com/Holderpass/holderpass/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Holderpass/holderpass)](https://github.com/Holderpass/holderpass/releases/latest)
+![Network](https://img.shields.io/badge/network-Stellar%20testnet-blue)
+![Status](https://img.shields.io/badge/status-early%2C%20not%20audited-orange)
+[![Licence](https://img.shields.io/badge/licence-MIT-lightgrey)](LICENSE)
+
+Some tokens may only be held by people who have passed an identity check (KYC). Tokens built on OpenZeppelin's Stellar RWA contracts ([SEP-57](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0057.md)) check this on every transfer: the holder needs a claim signed by a trusted issuer. OpenZeppelin provides the contracts that check claims. **Holderpass is for the company that has to sign them:** approve a holder, see who needs to renew, and cancel one person who fails a later check.
+
+[See it on testnet](#cancel-one-holder) · [Run it](#run-the-issuers-screen) · [Investor page](#the-investors-page) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+> [!IMPORTANT]
+> Holderpass is early and works on Stellar testnet only. It is not audited, so don't use it on mainnet. It does not perform KYC: it signs a decision that a person or a KYC provider has already made.
 
 ![The Holderpass screen on testnet: one holder waiting to add their claim, one whose claim runs out in 19 days, one cancelled](docs/issuer-screen.jpg)
 
@@ -12,10 +23,6 @@ It has four parts:
 - [**A page for the investor**](#the-investors-page): they open a link, connect their wallet and press one button
 - [**A claim issuer contract**](#cancel-one-holder) that can cancel one holder, for when somebody who passed KYC last year fails a sanctions check today
 - [**A command and Go package**](#sign-a-claim) that sign claims in the format OpenZeppelin's contracts check
-
-**Status: early. It works against OpenZeppelin's contracts on testnet. Not audited. Don't use it on mainnet.**
-
-What's coming next is in the [roadmap](ROADMAP.md).
 
 ## Run the issuer's screen
 
