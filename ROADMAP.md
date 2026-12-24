@@ -155,6 +155,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-24 | Private vulnerability reporting switched on, topics and the investor page link added (repository settings) |
 | 2026-12-24 | Monthly Dependabot updates added, and the roadmap check lets its commits through: 0.6 done |
 | 2026-12-24 | CODEOWNERS added: 0.5 done |
 | 2026-12-24 | Issue forms and a pull request template added: 0.4 done |
