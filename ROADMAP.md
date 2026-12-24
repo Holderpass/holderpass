@@ -81,6 +81,7 @@ The page must keep its one rule with every wallet: it only opens a wallet for th
 - [ ] 3.2 A second wallet, with the same refusal tests (L)
 - [ ] 3.3 A link that works when opened on a phone and handed to a desktop, for example as a QR code on the issuer's screen (M)
 - [ ] 3.4 Smart-wallet (C-address) identities, or a clearer message than "not supported" (L)
+- [ ] 3.5 Move the investor page from `@stellar/freighter-api`, which its makers have marked deprecated, to `@stellar/varial-sdk`, and try it with the real wallet (M)
 
 ## Phase 4: running it every week
 
@@ -155,6 +156,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-24 | Dependency updates merged; building from source now needs Go 1.26; the wallet library is deprecated, so 3.5 added |
 | 2026-12-24 | Private vulnerability reporting switched on, topics and the investor page link added (repository settings) |
 | 2026-12-24 | Monthly Dependabot updates added, and the roadmap check lets its commits through: 0.6 done |
 | 2026-12-24 | CODEOWNERS added: 0.5 done |

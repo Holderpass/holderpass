@@ -24,7 +24,7 @@ re-reads it: a holder's page every time, the list at most a minute later.
 
 | Layer | Choice | Why |
 |---|---|---|
-| Command and service | Go 1.25, `go-stellar-sdk`, standard library HTTP and `html/template` | one binary the issuer downloads and runs; no install step |
+| Command and service | Go 1.26, `go-stellar-sdk`, standard library HTTP and `html/template` | one binary the issuer downloads and runs; no install step |
 | Issuer contract | Rust, `soroban-sdk 28`, `stellar-tokens`, `stellar-access` and `stellar-macros` pinned to 0.8.0 | reuses OpenZeppelin's own claim helpers, so verification matches theirs |
 | Investor page | plain JavaScript, `@stellar/stellar-sdk 17`, `@stellar/freighter-api 6`, bundled by esbuild | wallets only run in a browser; no framework needed for one screen |
 | Tests | `go test -race`, `cargo test`, `node --test` | no extra tools |
@@ -122,7 +122,7 @@ independently reviewed.
 - **Lost updates** if two `holderpass serve` processes use one `holders.json` (checked 20 Dec 2026: both succeed, one holder remains). Fixed 21 Dec 2026 with a lock file; a network drive may not honour it.
 - **Slow or rate-limited pages** because every holder cost several RPC calls per page load, with no cache, and a holder with many claims cost one more call each (2,001 calls for 2,000 claims, checked 20 Dec 2026). Fixed 21 Dec 2026: the issuer's claim is read by its OpenZeppelin id, two calls whatever the count; the list reuses a check for a minute and checks at most 50 holders a load.
 - **The 30-day renewal window** was longer than a short claim, so a 30-day claim showed "Renew" immediately. Fixed 21 Dec 2026: the window is the smaller of 30 days and a third of the claim's length.
-- **The contract against newer OpenZeppelin releases.** It is pinned to 0.8.0 with `soroban-sdk 28`, while the SDK and CLI have moved on (CI uses `stellar-cli 30.0.1`).
+- **The contract against newer OpenZeppelin releases.** It is pinned to 0.8.0 with `soroban-sdk 28`, while the SDK and CLI have moved on (CI uses `stellar-cli 30.1.0`).
 - **An archived identity contract** reads normally on the screen: checked on testnet on 22 Dec 2026, a read of an archived contract returns its stored values, and the holder's next transaction restores it automatically, at a small cost to them. Nothing for the issuer to do, so the screen shows no extra label.
 - **Browser wallets change.** The page depends on one extension's API and name.
 

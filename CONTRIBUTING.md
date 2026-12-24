@@ -4,7 +4,7 @@ Thanks for helping. Holderpass has three parts, and you only need the tools for 
 
 | You want to change | Where it lives | You need |
 | --- | --- | --- |
-| The issuer's screen, the `holderpass` command, claim signing | `cmd/`, `internal/`, `claim/` | Go 1.25 |
+| The issuer's screen, the `holderpass` command, claim signing | `cmd/`, `internal/`, `claim/` | Go 1.26 |
 | The page investors open | `investor/` | Node 24 |
 | The claim issuer contract | `contracts/issuer/` | Rust with the `wasm32v1-none` target, and [stellar-cli](https://developers.stellar.org/docs/tools/cli) |
 

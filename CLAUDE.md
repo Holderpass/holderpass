@@ -24,7 +24,7 @@ README and `docs/PRD.md`.
 ## Commands
 
 ```bash
-# Go (Go 1.25)
+# Go (Go 1.26)
 gofmt -l .                      # must print nothing
 go vet ./...
 go mod tidy -diff
