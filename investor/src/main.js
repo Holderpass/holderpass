@@ -94,7 +94,6 @@ async function start() {
   };
 }
 
-addEventListener("hashchange", () => location.reload());
 // Pasting a link into a tab already on this page changes only the part after the #, so read it again.
 addEventListener("hashchange", () => location.reload());
 
