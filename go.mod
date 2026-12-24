@@ -1,11 +1,11 @@
 module github.com/holderpass/holderpass
 
-go 1.25.3
+go 1.26.0
 
 require (
 	github.com/stellar/go-stellar-sdk v0.9.0
-	golang.org/x/crypto v0.55.0
-	golang.org/x/sys v0.47.0
+	golang.org/x/crypto v0.62.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
