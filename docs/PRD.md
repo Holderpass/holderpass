@@ -20,6 +20,8 @@ It has four parts:
 3. **An issuer contract**: OpenZeppelin's claim checks plus the ability to cancel one holder without removing the signing key for everyone.
 4. **A command and Go package** (`holderpass sign`, `claim`): sign claims in the exact format OpenZeppelin's contracts check.
 
+There is also a [demo](https://holderpass.github.io/holderpass/demo.html): anyone can watch a holder be refused, verified, cancelled and refused again, on testnet, with no wallet. It exists so that someone can see what Holderpass does before setting anything up.
+
 We never do KYC. Holderpass carries a decision that a person or a KYC provider has already made.
 
 ## 2. Who it is for
@@ -87,6 +89,7 @@ Status: **Built** (code, tests and a testnet run), **Partial**, **Not built**.
 | FR-6 | One password for the screen; a separate cancel-only key; a `Secure` session cookie behind a TLS proxy (`-behind-tls-proxy`) | Built |
 | FR-7 | Investor page: look up, connect Varial (formerly Freighter), add one claim | Built, live on GitHub Pages, tried with the real extension on testnet before the move to `@stellar/varial-sdk`, not yet after |
 | FR-8 | The page refuses anything that is not exactly one `add_claim` call | Built (tests for each refusal) |
+| FR-18 | A demo anyone can run in a browser with no wallet, on a test token made for that visit | Built (`demo.html`, run in a browser against testnet) |
 | FR-9 | Status never guesses when the network does not answer | Built |
 | FR-10 | Tagged releases with binaries for five systems and the compiled contract | Built (v0.1.0) |
 | FR-11 | Check against BootNode's issuer as well as OpenZeppelin's | **Not built** |

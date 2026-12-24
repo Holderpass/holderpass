@@ -10,7 +10,7 @@
 
 Some tokens may only be held by people who have passed an identity check (KYC). Tokens built on OpenZeppelin's Stellar RWA contracts ([SEP-57](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0057.md)) check this on every transfer: the holder needs a claim signed by a trusted issuer. OpenZeppelin provides the contracts that check claims. **Holderpass is for the company that has to sign them:** approve a holder, see who needs to renew, and cancel one person who fails a later check.
 
-[See it on testnet](#cancel-one-holder) · [Run it](#run-the-issuers-screen) · [Investor page](#the-investors-page) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+**[Try the demo](https://holderpass.github.io/holderpass/demo.html)** (no wallet) · [Testnet records](#cancel-one-holder) · [Run it](#run-the-issuers-screen) · [Investor page](#the-investors-page) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 > [!IMPORTANT]
 > Holderpass is early and works on Stellar testnet only. It is not audited, so don't use it on mainnet. It does not perform KYC: it signs a decision that a person or a KYC provider has already made.
@@ -23,6 +23,16 @@ It has four parts:
 - [**A page for the investor**](#the-investors-page): they open a link, connect their wallet and press one button
 - [**A claim issuer contract**](#cancel-one-holder) that can cancel one holder, for when somebody who passed KYC last year fails a sanctions check today
 - [**A command and Go package**](#sign-a-claim) that sign claims in the format OpenZeppelin's contracts check
+
+## Try it
+
+[Open the demo](https://holderpass.github.io/holderpass/demo.html) and press one button. It takes about a minute on Stellar testnet, with no wallet and nothing to type. It creates a test company, token and investor just for you, then:
+
+1. the company tries to send the unverified investor 100 tokens, and the token refuses
+2. the investor is verified, and the tokens arrive
+3. the company cancels that investor, and the next send is refused
+
+The page plays both sides with throwaway keys made in your browser. To run the real thing, with your own keys and token, see below.
 
 ## Run the issuer's screen
 

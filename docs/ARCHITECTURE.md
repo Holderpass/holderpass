@@ -94,13 +94,25 @@ because cancelling moves the nonce on.
 - `lookUp` asks the chain where the claim stands, with no wallet.
 - `addClaim` builds the call, simulates it, and calls `checkBeforeSigning`: same source account, one operation, the exact function and arguments, exactly one permission for exactly that call, no sub-invocations, and last a fee of at most 200 XLM, which has its own message. It then refuses if the wallet returns a different transaction from the one it built.
 
+## 7a. The demo page
+
+`demo.html` is a second static page with its own bundle. It never opens a wallet and takes nothing
+from a link or a form: it makes its own testnet accounts, funds them from friendbot, and plays both
+the company and the investor.
+
+- `src/demo/story.js` is what happens, in order. `chain.js` is the calls to testnet. `signing.js` signs the claim. `page.js` shows the steps.
+- Each visit creates its own issuer contract, registries, compliance contract, token and identity from the code in `demo-contracts/`. Nothing is shared between visitors, so no key has to be published and nobody can break it for anyone else.
+- Setup is 13 transactions. The contracts are created from several accounts at once, which took 38 seconds in a browser on 24 December 2026, and 53 seconds for the whole story.
+- A step that expects a refusal asks the network without sending, and accepts only the token's own error 304. A send that would go through, or fails for any other reason, stops the demo.
+
 ## 8. Architecture decisions
 
 | Decision | Reason | Cost |
 |---|---|---|
 | One repository for the contract, service, page and package | they share test fixtures and versions; one release carries all of it | a contributor sees four languages |
-| Go for the service, JavaScript only where a browser requires it | one downloadable binary; the issuer needs no toolchain | the signing format exists in Go and in the contract's Rust, with no JavaScript copy |
+| Go for the service, JavaScript only where a browser requires it | one downloadable binary; the issuer needs no toolchain | the signing format exists in Go and in the contract's Rust, and again in JavaScript for the demo, tested against the same vectors |
 | Reuse OpenZeppelin's helpers in the contract | the check cannot drift from theirs | tied to their versions |
+| The demo makes a whole token per visit | no published key and nothing shared that a stranger could break | a visitor waits about 40 seconds for setup |
 | No database, one JSON file | one issuer, hundreds of holders at most | one process per file (a second refuses to start); no history across machines |
 | The chain is the source of truth | the screen cannot say someone is verified when they are not | every page load is network calls |
 | Link carries the claim after `#` | the web server never sees it | anyone who sees the link learns the holder was approved |

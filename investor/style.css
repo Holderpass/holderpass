@@ -18,3 +18,14 @@ button:disabled { opacity: .5; cursor: default; }
 #problem { background: var(--bad-bg); color: var(--bad); border-radius: 9px; padding: 11px 14px; font-size: 15px; }
 #note { font-size: 14px; color: var(--muted); }
 a { color: var(--accent); }
+
+/* The demo page */
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; gap: 14px; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 30px 1fr; column-gap: 12px; }
+.steps li::before { content: counter(step); grid-row: span 2; width: 30px; height: 30px; border-radius: 99px; border: 1px solid var(--line); display: grid; place-items: center; font-size: 14px; color: var(--muted); }
+.steps b { font-size: 16px; font-weight: 600; }
+.note { font-size: 14px; color: var(--muted); }
+.steps li[data-state="working"]::before { content: "…"; border-color: var(--accent); color: var(--accent); }
+.steps li[data-state="done"]::before { content: "✓"; background: var(--accent); border-color: var(--accent); color: #fff; }
+.steps li[data-state="failed"]::before { content: "!"; background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+.small { font-size: 14px; color: var(--muted); }

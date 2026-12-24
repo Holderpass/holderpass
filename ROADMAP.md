@@ -54,6 +54,7 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [ ] 2.3 Run the nightly or weekly check from CI so a break in the pinned versions is seen (L)
 - [ ] 2.4 Read the issuer's claim in more than one topic and show them together on the screen (M)
 - [ ] 2.5 Check against BootNode's identity registry, which accepts claims signed by an outside issuer (M)
+- [ ] 2.6 Rebuild the demo's contracts (`investor/demo-contracts/`) when moving to a new OpenZeppelin version (S)
 
 ## Phase 3: the investor can finish on a phone
 
@@ -110,6 +111,7 @@ Open the screen: https://kyc.example.com
 - [ ] 5.2 A short recording of the issuer's screen and the investor page (S, made by the maintainer)
 - [ ] 5.3 The two testnet scripts run in CI on a schedule (L)
 - [ ] 5.4 Publish the test counts and what each proves in the README, generated so they cannot go stale (S)
+- [x] 5.5 A demo anyone can run in a browser with no wallet: a test token made for that visit, a holder refused, verified, cancelled and refused again (M, 2026-12-24: `demo.html`, run in a browser against testnet in 53 seconds)
 
 ## Phase 6: for teams
 
@@ -156,6 +158,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-24 | A demo page with no wallet added: 5.5 done, 2.6 added |
 | 2026-12-24 | Investor page moved to `@stellar/varial-sdk`, with tests for the connection checks: 3.5 started |
 | 2026-12-24 | Dependency updates merged; building from source now needs Go 1.26; the wallet library is deprecated, so 3.5 added |
 | 2026-12-24 | Private vulnerability reporting switched on, topics and the investor page link added (repository settings) |

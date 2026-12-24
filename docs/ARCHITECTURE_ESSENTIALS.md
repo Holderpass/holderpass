@@ -31,6 +31,8 @@ Go 1.26 (`claim`, `internal/chain`, `internal/desk`, `internal/web`, `cmd/holder
 14. **`holders.json` is written atomically** (temp file, sync, rename), is bound to one issuer and network, and is used by one process at a time: the desk holds an operating-system lock on `holders.json.lock` until it closes.
 15. **Pinned toolchains and actions.** Do not move `stellar-tokens` or `soroban-sdk` without running both testnet scripts.
 
+16. **The demo page holds only keys it made a moment ago.** It never opens a wallet, and never takes a key or a contract from a link or a form. It shows "refused" only for the token's own error 304.
+
 ## Where things live
 
 | Need | Go to |
@@ -42,6 +44,7 @@ Go 1.26 (`claim`, `internal/chain`, `internal/desk`, `internal/web`, `cmd/holder
 | settings and commands | `cmd/holderpass/` |
 | a contract rule | `contracts/issuer/src/lib.rs` and its tests in `src/test.rs` |
 | what the investor page will sign | `investor/src/claim.js` |
+| the demo | `investor/src/demo/`, `investor/demo-contracts/` |
 | proof on testnet | `scripts/check-against-openzeppelin.sh`, `scripts/check-cancel-on-a-real-token.sh` |
 
 ## Known limits that shape design

@@ -15,6 +15,7 @@ deciding whether to rely on it, read this before the README.
 
 ## Product limits
 
+- **The demo depends on public testnet.** If friendbot or the RPC server is busy it stops and says so. It takes about a minute. It plays both the company and the investor, so it shows what the contracts do, not the issuer's screen or the wallet step. Its contracts have to be rebuilt by hand when OpenZeppelin's version changes.
 - **Testnet only.** `holderpass serve` refuses mainnet. `holderpass sign -network mainnet` still prints a claim, because `scripts/check-against-openzeppelin.sh` uses one to prove the contract refuses a claim signed for another network; the README says not to use it otherwise.
 - **The fee limit is 200 XLM, for testnet.** It was 5 XLM until testnet's storage fees rose about two hundred times in December 2026 for part of a day, and both the investor page and the screen's Cancel button would have refused honest transactions. Fees returned to normal the same day, so the higher limit has been tested with the fees quoted then, not against a live network at those fees. It bounds what a dishonest server or a hostile link can make a key pay in fees to 200 XLM of test money. That is far too high for mainnet (roadmap 7.6).
 - **SEP-57 is a Draft** and OpenZeppelin's contracts are still changing. A release of either can break Holderpass.

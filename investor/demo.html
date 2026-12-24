@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://soroban-testnet.stellar.org https://friendbot.stellar.org; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Try it · Holderpass</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <p class="brand">Holderpass <span>testnet demo</span></p>
+  <div class="card">
+    <h1>See who is allowed to hold a token</h1>
+    <p>Some tokens may only be held by people who passed an identity check. Press the button and watch one company and one investor, live on Stellar testnet. No wallet, no sign-up.</p>
+    <button id="start">Try it</button>
+    <p id="problem" role="alert" hidden></p>
+    <ol class="steps" aria-live="polite">
+      <li data-step="setup"><b>Set up a test company and its token</b><span class="note">Takes about a minute.</span></li>
+      <li data-step="refused"><b>The company tries to send the investor 100 tokens</b><span class="note"></span></li>
+      <li data-step="verify"><b>The investor passes the check</b><span class="note"></span></li>
+      <li data-step="send"><b>The company sends the 100 tokens again</b><span class="note"></span></li>
+      <li data-step="cancel"><b>The investor fails a later check, so the company cancels them</b><span class="note"></span></li>
+      <li data-step="blocked"><b>The company tries to send 100 more</b><span class="note"></span></li>
+    </ol>
+    <p class="small">This page plays both the company and the investor with throwaway accounts, so nothing here is real money. A refused send is asked of the network and never sent, so it has no record to link to.</p>
+    <p class="small"><a href="https://github.com/Holderpass/holderpass">How Holderpass works</a></p>
+  </div>
+  <noscript><p class="card">This page needs JavaScript.</p></noscript>
+</main>
+<script src="demo.js"></script>
+</body>
+</html>

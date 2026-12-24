@@ -41,7 +41,10 @@ holderpass/
     src/claim.js                  everything about a claim; no wallet and no page code, so it runs under node --test
     src/wallet.js                 connects the wallet (Varial, formerly Freighter)
     src/main.js                   the page itself
-    build.js                      bundles it into investor/dist
+    demo.html                     the demo: watch a holder refused, verified and cancelled, with no wallet
+    src/demo/                     story.js (the steps), chain.js (testnet calls), signing.js, page.js
+    demo-contracts/               the compiled contracts the demo creates for each visitor, with their sources
+    build.js                      bundles both pages into investor/dist
     test/  testdata/link.json     tests; the link fixture is shared with the Go tests
 
   testdata/oz-vectors/            a small Rust program that prints OpenZeppelin's own answers for the Go tests to compare with

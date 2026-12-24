@@ -25,6 +25,7 @@ function done(title, text) {
 async function start() {
   // The plain address, with no link on it: say what the page is for instead of calling it broken.
   if (!location.hash.slice(1)) {
+    $("demo").hidden = false;
     return done("This page is for verified investors", "To add your verification, open the link the company sent you. It works on Stellar testnet only for now.");
   }
   let claim, found;
