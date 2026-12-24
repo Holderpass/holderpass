@@ -65,6 +65,7 @@ holderpass/
   .github/ISSUE_TEMPLATE/         bug, feature and question forms
   .github/PULL_REQUEST_TEMPLATE.md
   .github/CODEOWNERS              who is asked to review
+  .github/dependabot.yml          monthly version updates
   .github/workflows/
     ci.yml                        Go, contract, investor page and roadmap checks on every push and pull request
     pages.yml                     publishes investor/ to GitHub Pages, only if its tests pass

@@ -1,0 +1,39 @@
+# testdata/oz-vectors is left out on purpose: it is pinned to the OpenZeppelin release the vectors describe.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      all:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /investor
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      all:
+        patterns: ["*"]
+  - package-ecosystem: cargo
+    directory: /contracts/issuer
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      all:
+        patterns: ["*"]
+    # Moving these means running both testnet scripts, so a person does it (roadmap 2.1 and 2.2).
+    ignore:
+      - dependency-name: "soroban-sdk"
+      - dependency-name: "stellar-*"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      all:
+        patterns: ["*"]
