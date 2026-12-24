@@ -89,7 +89,7 @@ export async function runStory(chain, codes, report) {
 
   report("refused", "working");
   await mustBeRefused();
-  report("refused", "done", { note: "Refused. The token itself checks, and this investor isn’t verified." });
+  report("refused", "refused", { note: "Refused, as it should be. The token itself checks, and this investor isn’t verified." });
 
   report("verify", "working");
   const nonce = await chain.read(issuer, "nonce", [address(identity), u32(TOPIC)]);
@@ -113,5 +113,5 @@ export async function runStory(chain, codes, report) {
 
   report("blocked", "working");
   await mustBeRefused();
-  report("blocked", "done", { note: "Refused. They keep what they had, but can’t receive or send." });
+  report("blocked", "refused", { note: "Refused, as it should be. They keep what they had, but can’t receive or send." });
 }

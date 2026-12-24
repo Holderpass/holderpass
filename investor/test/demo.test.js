@@ -75,7 +75,10 @@ async function run(chain) {
 test("tells the whole story in order", async () => {
   const chain = fakeChain();
   const seen = await run(chain);
-  assert.deepEqual(seen.filter((s) => s.state === "done").map((s) => s.step), STEPS);
+  const ended = seen.filter((s) => s.state !== "working");
+  assert.deepEqual(ended.map((s) => s.step), STEPS);
+  // A refused send must not end looking like one that arrived.
+  assert.deepEqual(ended.map((s) => s.state), ["done", "refused", "done", "done", "done", "refused"]);
   const after = chain.calls.slice(chain.calls.indexOf("add_identity") + 1);
   assert.deepEqual(after, ["add_claim", "mint", "cancel"]);
   assert.match(seen.find((s) => s.step === "send" && s.state === "done").note, /100/);

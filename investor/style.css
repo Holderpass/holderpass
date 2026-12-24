@@ -27,5 +27,7 @@ a { color: var(--accent); }
 .note { font-size: 14px; color: var(--muted); }
 .steps li[data-state="working"]::before { content: "…"; border-color: var(--accent); color: var(--accent); }
 .steps li[data-state="done"]::before { content: "✓"; background: var(--accent); border-color: var(--accent); color: #fff; }
+.steps li[data-state="refused"]::before { content: "✕"; background: var(--bad); border-color: var(--bad); color: #fff; }
+.steps li[data-state="refused"] .note { color: var(--bad); }
 .steps li[data-state="failed"]::before { content: "!"; background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
 .small { font-size: 14px; color: var(--muted); }
