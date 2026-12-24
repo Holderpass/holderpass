@@ -82,7 +82,7 @@ The page must keep its one rule with every wallet: it only opens a wallet for th
 - [ ] 3.2 A second wallet, with the same refusal tests (L)
 - [ ] 3.3 A link that works when opened on a phone and handed to a desktop, for example as a QR code on the issuer's screen (M)
 - [ ] 3.4 Smart-wallet (C-address) identities, or a clearer message than "not supported" (L)
-- [~] 3.5 Move the investor page from `@stellar/freighter-api`, which its makers have marked deprecated, to `@stellar/varial-sdk`, and try it with the real wallet (M). 2026-12-24: moved, tests pass, checked in a browser against a stand-in; the real extension is still to try
+- [x] 3.5 Move the investor page from `@stellar/freighter-api`, which its makers have marked deprecated, to `@stellar/varial-sdk`, and try it with the real wallet (M). 2026-12-24: moved, tests pass, and a claim added with the real extension on testnet (transaction 1881567a)
 
 ## Phase 4: running it every week
 
@@ -158,6 +158,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-24 | The current investor page tried with the real Varial wallet on testnet: 3.5 done |
 | 2026-12-24 | Version 0.1.1 released with the higher fee limit and the Phase 1 fixes: 1.12 done |
 | 2026-12-24 | A demo page with no wallet added: 5.5 done, 2.6 added |
 | 2026-12-24 | Investor page moved to `@stellar/varial-sdk`, with tests for the connection checks: 3.5 started |
