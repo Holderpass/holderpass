@@ -25,7 +25,7 @@ Documents, checks and housekeeping. Nothing here changes behaviour.
 - [x] 0.2 AGENTS.md and CLAUDE.md, including the rule that every contribution updates this file (S, 2026-12-20)
 - [x] 0.3 CI fails when a change neither updates this file nor says why (S, 2026-12-20)
 - [x] 0.4 Issue forms (bug, feature, question) and a pull request template that asks about this file (S, 2026-12-24)
-- [ ] 0.5 CODEOWNERS (S)
+- [x] 0.5 CODEOWNERS (S, 2026-12-24)
 - [ ] 0.6 Dependabot for Go modules, npm, Cargo and the GitHub Actions pins. Its pull requests will not touch this file, so decide how the roadmap check treats them (S)
 - [x] 0.7 README: link the documents, show the roadmap rule in CONTRIBUTING (S, 2026-12-20)
 - [ ] 0.8 Remove the old `../claims/test/` leftovers from the author's machine so nobody confuses them with the repository (S, local only)
@@ -155,6 +155,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-24 | CODEOWNERS added: 0.5 done |
 | 2026-12-24 | Issue forms and a pull request template added: 0.4 done |
 | 2026-12-22 | Fee limit raised for testnet's high fees: 1.11 done, 1.12 added, 7.6 widened; "Where it stands" brought up to date |
 | 2026-12-20 | Rewritten into phases; 0.1 to 0.3 and 0.7 done. Earlier content (Works today / Next / Later / Not planned) is folded in and the sketches kept |
