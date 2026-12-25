@@ -26,6 +26,10 @@ It has four parts:
 
 ## Try it
 
+A walkthrough in under a minute, filmed from the demo below (the voice is computer generated):
+
+https://github.com/user-attachments/assets/62cee64f-c19f-45fc-b78d-06bbe60d929d
+
 [Open the demo](https://holderpass.github.io/holderpass/demo.html) and press one button. It takes about a minute on Stellar testnet, with no wallet and nothing to type. It creates a test company, token and investor just for you, then:
 
 1. the company tries to send the unverified investor 100 tokens, and the token refuses

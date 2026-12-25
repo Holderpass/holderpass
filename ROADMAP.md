@@ -108,7 +108,7 @@ Open the screen: https://kyc.example.com
 ## Phase 5: proof anyone can repeat
 
 - [ ] 5.1 One command that runs the whole story on testnet with throwaway accounts and prints what happened (M)
-- [ ] 5.2 A short recording of the issuer's screen and the investor page (S, made by the maintainer)
+- [~] 5.2 A short recording of the issuer's screen and the investor page (S, made by the maintainer). 2026-12-24: the README has a video of the live demo; the two screens appear in it as still pictures, not yet recorded in use
 - [ ] 5.3 The two testnet scripts run in CI on a schedule (L)
 - [ ] 5.4 Publish the test counts and what each proves in the README, generated so they cannot go stale (S)
 - [x] 5.5 A demo anyone can run in a browser with no wallet: a test token made for that visit, a holder refused, verified, cancelled and refused again (M, 2026-12-24: `demo.html`, run in a browser against testnet in 53 seconds)
@@ -158,6 +158,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-24 | A short video of the demo added to the README: 5.2 started |
 | 2026-12-24 | The current investor page tried with the real Varial wallet on testnet: 3.5 done |
 | 2026-12-24 | Version 0.1.1 released with the higher fee limit and the Phase 1 fixes: 1.12 done |
 | 2026-12-24 | A demo page with no wallet added: 5.5 done, 2.6 added |
