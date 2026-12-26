@@ -50,6 +50,7 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [x] 1.13 With more than 50 holders, the list never reached the later ones unless it was reloaded within a minute, because the first 50 used up every load. Check those waiting longest first, and list the unchecked apart (S, 2026-12-26: in the source; not in a release yet)
 - [x] 1.14 The screen called a holder "Active" after checking only their claim. Say "Claim valid" and what is not checked (S, 2026-12-26: in the source; not in a release yet)
 - [ ] 1.15 Match what the token does: given its identity registry, say when a wallet is not registered, is frozen, or is missing a claim on another topic (L)
+- [ ] 1.16 The web server limits only how long request headers may take. Limit the whole request too (S)
 
 ## Phase 2: it keeps working when OpenZeppelin moves
 
@@ -59,6 +60,7 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [ ] 2.4 Read the issuer's claim in more than one topic and show them together on the screen (M)
 - [ ] 2.5 Check against BootNode's identity registry, which accepts claims signed by an outside issuer (M)
 - [ ] 2.6 Rebuild the demo's contracts (`investor/demo-contracts/`) when moving to a new OpenZeppelin version (S)
+- [ ] 2.7 Check the issuer against a token set up by OpenZeppelin's Wizard and by IssuerDesk (M)
 
 ## Phase 3: the investor can finish on a phone
 
@@ -87,6 +89,7 @@ The page must keep its one rule with every wallet: it only opens a wallet for th
 - [ ] 3.3 A link that works when opened on a phone and handed to a desktop, for example as a QR code on the issuer's screen (M)
 - [ ] 3.4 Smart-wallet (C-address) identities, or a clearer message than "not supported" (L)
 - [x] 3.5 Move the investor page from `@stellar/freighter-api`, which its makers have marked deprecated, to `@stellar/varial-sdk`, and try it with the real wallet (M). 2026-12-24: moved, tests pass, and a claim added with the real extension on testnet (transaction 1881567a)
+- [ ] 3.6 The investor page reads a holder's claims one by one. Read the issuer's claim by its id, as the screen does (S)
 
 ## Phase 4: running it every week
 
@@ -108,6 +111,12 @@ Open the screen: https://kyc.example.com
 - [ ] 4.4 Guidance and a command for rotating the signing key (M)
 - [ ] 4.5 What an issuer does when a holder loses their wallet (S, a guide first)
 - [ ] 4.6 Back up and restore `holders.json` (S)
+- [ ] 4.7 A cancelled holder's page shows how the owner restores them (S)
+- [ ] 4.8 `holderpass list`: who needs chasing, as CSV or JSON (M)
+- [ ] 4.9 Cancel a holder who is not on the list, for when the file is lost or the claim was signed on the command line (M)
+- [ ] 4.10 Keyboard and screen reader pass on the screen and the investor page (S)
+- [ ] 4.11 After 1.15: show the commands for whatever a new holder is still missing (M)
+- [ ] 4.12 Decide how a fixed issuer contract would replace a live one (M)
 
 ## Phase 5: proof anyone can repeat
 
@@ -162,6 +171,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | Issue plan rewritten without the finished work, and the tasks that had no item added here: 1.16, 2.7, 3.6, 4.7 to 4.12 |
 | 2026-12-26 | `scripts/test-stack.sh` sets up a token, the issuer contract, one investor and the screen with one command: 0.9 done |
 | 2026-12-26 | Two faults on the issuer's screen fixed: holders past the 50th are now reached, and "Active" is now "Claim valid": 1.13 and 1.14 done, 1.15 added |
 | 2026-12-24 | A short video of the demo added to the README: 5.2 started |

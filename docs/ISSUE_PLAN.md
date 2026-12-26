@@ -1,82 +1,57 @@
 # Issue plan
 
-A plan for contributor issues, by roadmap phase. **No issue has been created.** Each is
-independent of the others, small, and says exactly what done looks like. Issues are opened when
-there are people to work on them, a few at a time, so that none sits stale.
+The remaining work cut into tasks for contributors, in the order to open them. **No issue has been
+created.** Issues are opened when there are people to work on them, a few at a time, so that none
+sits stale. Finished work is in [`ROADMAP.md`](../ROADMAP.md), not here.
 
-Each issue, when it is written, has: the phase, why it matters in one sentence, the files to touch,
-what "done" means, and the check to run (`go test -race ./...`, `npm test`, `cargo test`). Template:
+Each issue, when it is written, has: the roadmap item, why it matters in one sentence, the files to
+touch, what "done" means, and the check to run (`go test -race ./...`, `npm test`, `cargo test`).
+Template:
 
-> **Phase N: title.** What is wrong or missing, in plain words, and who it affects.
+> **Item N.N: title.** What is wrong or missing, in plain words, and who it affects.
 > **Where:** the files. **Done when:** a test that fails before the change and passes after.
 > **Not part of this:** what to leave alone. **Roadmap:** the item to tick.
 
-## Counts
+To see a change on testnet, `./scripts/test-stack.sh` sets up a token, an investor and the screen.
 
-| Phase | Items | Issues to open | Good first issues |
+## Open first (8)
+
+| Task | Where | Done when | Roadmap | Size |
+|---|---|---|---|---|
+| **Show how to restore a cancelled holder** *(good first issue)* | `internal/web/` | a cancelled holder's page shows the `restore` call with issuer, identity and topic filled in, and says only the owner can run it; a web test covers it. The owner key never enters Holderpass | 4.7 | S |
+| **Back up and restore `holders.json`** *(good first issue)* | `cmd/holderpass/`, `internal/desk/` | a command writes a copy while the screen is stopped; a restore refuses a file for another issuer or network; tests cover both | 4.6 | S |
+| **Time limits on the web server** *(good first issue)* | `cmd/holderpass/serve.go` | a request body sent too slowly is closed by the server, shown by a test | 1.16 | S |
+| **Guide: a holder loses their wallet** *(good first issue)* | `docs/` | it covers recovering the identity and the balance with real commands, run once on testnet, and says which steps only the token's admin can do | 4.5 | S |
+| **Keyboard and screen reader pass** *(good first issue)* | `internal/web/pages/`, `investor/` | every action on both screens works with a keyboard alone; what was found and fixed is listed in the pull request | 4.10 | S |
+| **Check our issuer with tokens set up other ways** | `scripts/`, `docs/LIMITATIONS.md` | a written result for BootNode's registry, an OpenZeppelin Wizard export and an IssuerDesk token: trusts our issuer, accepts our claim, refuses after a cancel. Failures are recorded | 2.5, 2.7 | M |
+| **Keep the reason for a cancellation** | `internal/desk/`, `internal/web/` | the confirm page asks for a reason and the holder's page shows it; it asks for no personal data; old files still load | 6.1 (the reason) | M |
+| **`holderpass list`: who needs chasing** | `cmd/holderpass/`, `internal/desk/` | CSV or JSON with the same statuses as the screen; it can run from a scheduler while the screen is running, without writing to the file | 4.8 | M |
+
+## Next
+
+| Task | Waits for | Done when | Roadmap | Size |
+|---|---|---|---|---|
+| **Approve several holders from a file** | nothing | a dry run lists what would be signed and signs nothing; bad rows are reported by line | 4.3 | M |
+| **Investor page reads the claim by its id** | nothing | the number of network calls does not grow with the number of claims; the refusal tests still pass | 3.6 | S |
+| **Run our checks against OpenZeppelin 0.9** | a stable 0.9 release | contract tests, vectors and both testnet scripts pass, or the differences are listed and the pinned version stays | 2.1, 2.2 | M |
+| **Testnet scripts on a schedule in CI** | a decision on throwaway funds | a weekly run fails loudly on a real break | 5.3 | L |
+
+## Security sensitive
+
+The maintainer writes or reviews the test first.
+
+| Task | Done when | Roadmap | Size |
 |---|---|---|---|
-| 0 Easy to enter | 8 | 4 | 4 |
-| 1 Truth under load | 9 | 8 | 4 |
-| 2 OpenZeppelin moves | 5 | 2 | 0 |
-| 3 Investor on a phone | 4 | 2 | 0 |
-| 4 Weekly running | 6 | 4 | 2 |
-| 5 Proof | 4 | 3 | 1 |
-| 6 Teams | 4 | 0 | 0 |
-| 7 Mainnet | 5 | 0 | 0 |
-| **Total** | | **23** | **11** |
+| **Status that matches the token** | given the token's identity registry, the screen says when a wallet is not registered, is registered to another identity, is missing another required claim, or is frozen; a testnet script proves each against the token | 1.15 | L |
+| **Show what a new holder still needs** (after the one above) | the holder's page shows the filled-in commands for whatever is missing; the admin's keys never enter Holderpass | 4.11 | M |
+| **Cancel a holder who is not on the list** | identity and topic can be typed in, confirmed and cancelled, and it is recorded; same permission checks as today | 4.9 | M |
+| **Rotate the signing key** | a guide and a command; a testnet run shows whether old claims stay valid until replaced | 4.4 | M |
+| **Decide how a fixed issuer contract replaces a live one** (maintainer only) | a written decision with the cost of each way, and a contract test if code changes | 4.12 | M |
 
-## Phase 0: easy to enter (4)
+## Waits for a real need
 
-1. **Issue forms for bugs, features and questions** (S). `.github/ISSUE_TEMPLATE/`. Done when each form asks what the reader needs to reproduce. *Good first issue.*
-2. **A pull request template** (S). Asks which roadmap item the change ticks and which checks were run. *Good first issue.*
-3. **A CODEOWNERS file** (S). *Good first issue.*
-4. **Dependabot for Go, npm, Cargo and Actions** (S). Done when the roadmap check treats a Dependabot pull request the way the README says. *Good first issue.*
-
-## Phase 1: truth under load (8)
-
-5. **A lock file so two processes cannot share `holders.json`** (M). Done on 21 Dec 2026 (roadmap 1.1); not an issue any more. 
-6. **The renewal window for short claims** (S). Done on 21 Dec 2026 (roadmap 1.2); not an issue any more.
-7. **Cap the RPC calls per page** (M). Done on 21 Dec 2026 (roadmap 1.3); not an issue any more.
-8. **Stop after a fixed number of claims on one identity** (S). Done another way on 21 Dec 2026 (roadmap 1.4): the issuer's claim is read by its id, so there is nothing to stop; not an issue any more.
-9. **Show an archived identity contract on the screen** (M). Checked on 22 Dec 2026 (roadmap 1.5): it reads normally and restores itself on the holder's next transaction, so nothing to show; not an issue any more.
-10. **Limit failed logins** (S). Done on 21 Dec 2026 (roadmap 1.7); not an issue any more.
-11. **A `Secure` cookie behind a TLS proxy** (S). Done on 21 Dec 2026 (roadmap 1.8); not an issue any more.
-12. **Fail clearly when `serve` is given mainnet** (S). Done on 21 Dec 2026 (roadmap 1.9); not an issue any more.
-
-(1.3 caching and 1.6 the cancelled flag's lifetime were bigger and needed a decision first; both were
-done on 21 and 22 Dec 2026.)
-
-## Phase 2: OpenZeppelin moves (2)
-
-13. **Run the contract tests against OpenZeppelin 0.9** when it is stable and report what changes (M).
-14. **Check Holderpass's claims against BootNode's registry** (M).
-
-## Phase 3: investor on a phone (2)
-
-15. **Put the wallet behind one small interface** (M). Done when the page's tests pass with a fake wallet.
-16. **A QR code for the investor link on the issuer's screen** (M).
-
-## Phase 4: weekly running (4)
-
-17. **A guide for what an issuer does when a holder loses their wallet** (S). Docs only. *Good first issue.*
-18. **A command that backs up and restores `holders.json`** (S). *Good first issue.*
-19. **A guide and command for key rotation** (M).
-20. **Approve several holders at once from a file of identity addresses** (M).
-
-## Phase 5: proof (3)
-
-21. **One command that runs the story on testnet and prints what happened** (M).
-22. **Generate the test counts in the README** (S). *Good first issue.*
-23. **Run the testnet scripts on a schedule in CI** (L). Needs a decision about throwaway funding first.
-
-## Held back
-
-| Item | Why it waits |
-|---|---|
-| 2.3, 2.4 | depend on 2.1 and 2.2 |
-| 3.2, 3.4 | a wallet and a smart-wallet design must be chosen |
-| 4.1, 4.2 | reminders need a delivery choice; "hold" changes the contract and both testnet scripts |
-| Phases 6 and 7 | wait for a real issuer asking for them |
+Phones and more wallets (3.1 to 3.4), reminders (4.1), putting a holder on hold (4.2), accounts and a
+database (6.2, 6.3), and mainnet (Phase 7).
 
 ## Rules for issues
 

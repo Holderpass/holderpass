@@ -63,7 +63,7 @@ holderpass/
     project_structure.md          this file
     LIMITATIONS.md                what has and has not been checked, and what it cannot do
     THREAT_MODEL.md               what is protected, who attacks, what is left
-    ISSUE_PLAN.md                 the phase-by-phase plan for contributor issues (none created)
+    ISSUE_PLAN.md                 the contributor issues in the order to open them (none created)
     investor-page.jpg  issuer-screen.jpg   screenshots used in the README
 
   .github/ISSUE_TEMPLATE/         bug, feature and question forms
