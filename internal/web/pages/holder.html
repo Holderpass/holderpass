@@ -3,6 +3,7 @@
 {{with .Holder}}
 <h1>{{.Name}} <span class="badge {{.Kind}}">{{.Label}}</span></h1>
 <p class="lead">{{.Detail}}</p>
+{{if eq .Kind "ok"}}{{template "beyond-claim"}}{{end}}
 <dl>
   <dt>Identity contract</dt><dd><code>{{.Identity}}</code></dd>
   <dt>Claim topic</dt><dd>{{.Topic}}</dd>

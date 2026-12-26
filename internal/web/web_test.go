@@ -387,6 +387,21 @@ func TestWaitingHolderPageHasTheLinkToSendThem(t *testing.T) {
 	}
 }
 
+// A valid claim is all that is checked, so the screen must not call the holder
+// active: the token also has its own checks.
+func TestAValidClaimIsNotCalledActive(t *testing.T) {
+	b := signedIn(t, &fakeDesk{views: []desk.View{view(desk.Active, "customer 118")}}, true)
+	for _, path := range []string{"/", holderPath} {
+		body := b.do("GET", path, nil).Body.String()
+		if !strings.Contains(body, "Claim valid") || strings.Contains(body, ">Active<") {
+			t.Errorf("%s does not say the claim is valid, or still says Active", path)
+		}
+		if !strings.Contains(body, "Holderpass does not check those") {
+			t.Errorf("%s does not say what is not checked", path)
+		}
+	}
+}
+
 // Holders a load did not get to are listed apart. They are not problems to act
 // on, and the page must not say nobody needs the issuer while they are unknown.
 func TestUncheckedHoldersAreListedApart(t *testing.T) {

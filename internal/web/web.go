@@ -374,7 +374,7 @@ func (s *server) row(v desk.View) row {
 	case desk.RenewSoon:
 		r.Label, r.Kind, r.Detail = "Renew", "wait", "Their claim runs out on "+until+". Sign a renewal and send it to them."
 	case desk.Active:
-		r.Label, r.Kind, r.Detail = "Active", "ok", "Valid until "+until+"."
+		r.Label, r.Kind, r.Detail = "Claim valid", "ok", "Valid until "+until+"."
 	case desk.Cancelled:
 		r.Label, r.Kind, r.Detail = "Cancelled", "off", "None of their claims from you are accepted. Only the issuer contract's owner can restore them."
 	case desk.NotChecked:

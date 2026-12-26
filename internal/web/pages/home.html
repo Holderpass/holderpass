@@ -27,7 +27,8 @@
 {{template "rows" .Unchecked}}
 {{end}}
 {{if .Fine}}
-<h2>Active</h2>
+<h2>Claim valid</h2>
+{{template "beyond-claim"}}
 {{template "rows" .Fine}}
 {{end}}
 {{if .Cancelled}}

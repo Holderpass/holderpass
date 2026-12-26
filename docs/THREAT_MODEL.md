@@ -46,7 +46,7 @@ independent review.
 | An old claim comes back after a cancel and restore | cancelling moves the nonce on, so older claims fail | none known; tested |
 | A cancelled holder is quietly un-cancelled | only the owner can restore | the owner key's safety |
 | The cancel key does too much | tested: it cannot approve, restore, allow keys or name another canceller | none known |
-| A holder with an expired or missing claim looks fine | a failed read is an error, never "false" or "Active" | a wrong clock on the issuer's machine (status uses the machine's clock; expiry uses the ledger's) |
+| A holder with an expired or missing claim looks fine | a failed read is an error, never "false" or "Claim valid" | a wrong clock on the issuer's machine (status uses the machine's clock; expiry uses the ledger's) |
 | A dependency or GitHub Action is swapped | actions are pinned to commit SHAs; Go modules are checked by hash; `go mod tidy -diff` in CI | Dependabot is not yet enabled; the npm packages are not audited |
 | A tampered release | the release workflow builds from the tag and tries each binary on three systems | the binaries are not signed |
 

@@ -71,7 +71,7 @@ wallets, KYC provider integrations, team accounts, any paid service.
 3. The issuer sends the holder the link it gives. The link carries the signed claim after the `#`, which browsers do not send to the web server hosting the page.
 4. The holder opens the page, which looks the claim up on chain and says where it stands (ready, already added, newer one added, expired, cancelled, invalid).
 5. The holder presses the button. The page builds exactly one `add_claim` call, checks that the transaction and its permissions are that call and nothing else, and only then opens the wallet.
-6. The token now lets that wallet receive and send. The issuer's screen shows **Active**.
+6. If the wallet is also registered with the token and not frozen, it can now receive and send. The issuer's screen shows **Claim valid**.
 7. Thirty days before expiry the screen shows **Renew**. The issuer signs a renewal and sends a new link.
 8. If the holder fails a check, the issuer presses **Cancel**. Every claim of theirs from this issuer stops verifying immediately.
 

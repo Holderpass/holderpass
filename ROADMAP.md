@@ -14,7 +14,7 @@ The rest of the documentation: [`PRD`](docs/PRD.md), [`ARCHITECTURE`](docs/ARCHI
 ## Where it stands (26 December 2026)
 
 Built, tested, and run on testnet: signing in OpenZeppelin's exact format, the issuer contract with
-cancel and restore, the issuer's screen, the investor page, tagged releases, and all of Phase 1.
+cancel and restore, the issuer's screen, the investor page, tagged releases, and Phase 1 except 1.15.
 Not built: the rest of the phases below. Testnet only, unaudited, no outside user yet.
 
 ## Phase 0: the project is easy to enter
@@ -47,6 +47,8 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [x] 1.11 Testnet's storage fees rose about two hundred times, so the 5 XLM fee limit refused an investor's first claim and the screen's Cancel button. Raise it to 200 XLM, give a high fee its own message instead of the scam warning, and test both (S, 2026-12-22: fees returned to normal the same day; the higher limit is for the next time)
 - [x] 1.12 Release the fee limit: v0.1.0's binary still has 5 XLM, so it would refuse to cancel if fees rose again (S, 2026-12-24: released in v0.1.1)
 - [x] 1.13 With more than 50 holders, the list never reached the later ones unless it was reloaded within a minute, because the first 50 used up every load. Check those waiting longest first, and list the unchecked apart (S, 2026-12-26: in the source; not in a release yet)
+- [x] 1.14 The screen called a holder "Active" after checking only their claim. Say "Claim valid" and what is not checked (S, 2026-12-26: in the source; not in a release yet)
+- [ ] 1.15 Match what the token does: given its identity registry, say when a wallet is not registered, is frozen, or is missing a claim on another topic (L)
 
 ## Phase 2: it keeps working when OpenZeppelin moves
 
@@ -159,7 +161,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
-| 2026-12-26 | Holders past the 50th are now reached by the issuer's screen: 1.13 done |
+| 2026-12-26 | Two faults on the issuer's screen fixed: holders past the 50th are now reached, and "Active" is now "Claim valid": 1.13 and 1.14 done, 1.15 added |
 | 2026-12-24 | A short video of the demo added to the README: 5.2 started |
 | 2026-12-24 | The current investor page tried with the real Varial wallet on testnet: 3.5 done |
 | 2026-12-24 | Version 0.1.1 released with the higher fee limit and the Phase 1 fixes: 1.12 done |
