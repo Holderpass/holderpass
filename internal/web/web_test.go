@@ -387,6 +387,25 @@ func TestWaitingHolderPageHasTheLinkToSendThem(t *testing.T) {
 	}
 }
 
+// Holders a load did not get to are listed apart. They are not problems to act
+// on, and the page must not say nobody needs the issuer while they are unknown.
+func TestUncheckedHoldersAreListedApart(t *testing.T) {
+	unchecked := view(desk.Unknown, "customer 7")
+	unchecked.Problem = "Not checked yet"
+	unchecked.Status = desk.NotChecked
+	body := signedIn(t, &fakeDesk{views: []desk.View{view(desk.Active, "customer 118"), unchecked}}, true).do("GET", "/", nil).Body.String()
+	for _, want := range []string{"1 not checked yet", "Nobody checked so far needs you"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the list does not say %q", want)
+		}
+	}
+	for _, unwanted := range []string{"need you</h1>", "Nobody needs you today", "Could not check"} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("the list says %q", unwanted)
+		}
+	}
+}
+
 func TestActiveHolderPageHasNoCommand(t *testing.T) {
 	v := view(desk.Active, "")
 	v.Stamp = &desk.Stamp{Signature: []byte{0xaa}, Data: []byte{0xcc}}

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -41,8 +42,8 @@ const (
 	CheckedFor = time.Minute
 	// ChecksPerList is the most holders one load of the list checks. Each
 	// check is up to five calls to the RPC server, and public servers limit
-	// how many they answer. The rest are shown as not checked yet, and are
-	// checked on the next load.
+	// how many they answer. A load takes the holders that have waited longest
+	// for a check, so loading again reaches the others.
 	ChecksPerList = 50
 
 	maxDays         = 36500
@@ -110,6 +111,9 @@ const (
 	Active
 	// Cancelled on the issuer contract.
 	Cancelled
+	// NotChecked: this load of the list did not get to them, so we make no
+	// claim either way.
+	NotChecked
 )
 
 // View is a holder together with what the chain says about them now.
@@ -146,6 +150,10 @@ type Desk struct {
 	// guarded by mu.
 	checked map[holderKey]checkedView
 	gen     map[holderKey]uint64
+	// tried is when each holder was last checked, whether or not the check
+	// worked, so the list can take the ones that have waited longest. Also
+	// guarded by mu.
+	tried map[holderKey]time.Time
 }
 
 type holderKey struct {
@@ -181,7 +189,7 @@ func Open(cfg Config) (*Desk, error) {
 func read(cfg Config) (*Desk, error) {
 	d := &Desk{
 		cfg: cfg, data: file{Passphrase: cfg.Passphrase, Issuer: cfg.Issuer},
-		checked: map[holderKey]checkedView{}, gen: map[holderKey]uint64{},
+		checked: map[holderKey]checkedView{}, gen: map[holderKey]uint64{}, tried: map[holderKey]time.Time{},
 	}
 	raw, err := os.ReadFile(cfg.Path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -212,30 +220,36 @@ func (d *Desk) holders() []Holder {
 
 // List shows every holder, most urgent first. A status checked in the last
 // CheckedFor is reused; otherwise the holder is checked against the chain, up
-// to ChecksPerList holders a load. The others are shown as not checked yet.
+// to ChecksPerList holders a load, those waiting longest first. The others are
+// shown as not checked yet.
 func (d *Desk) List(ctx context.Context) []View {
 	holders := d.holders()
 	views := make([]View, len(holders))
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, 4) // public RPC servers rate limit
-	checks := 0
+	var due []int // holders with no recent status
 	for i, h := range holders {
 		if v, ok := d.recent(h); ok {
 			views[i] = v
 			continue
 		}
-		if checks == ChecksPerList {
-			views[i] = View{Holder: h, Status: Unknown, Problem: fmt.Sprintf(
-				"Not checked yet: one load of this page checks at most %d holders, so the RPC server is not asked too much at once. Reload to check the rest, or open this holder.", ChecksPerList)}
-			continue
+		due = append(due, i)
+	}
+	d.longestWaitingFirst(holders, due)
+	if len(due) > ChecksPerList {
+		for _, i := range due[ChecksPerList:] {
+			views[i] = View{Holder: holders[i], Status: NotChecked, Problem: fmt.Sprintf(
+				"Not checked yet: one load of this page checks at most %d holders, so the RPC server is not asked too much at once. Reload to check more, or open this holder.", ChecksPerList)}
 		}
-		checks++
+		due = due[:ChecksPerList]
+	}
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, 4) // public RPC servers rate limit
+	for _, i := range due {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			views[i] = d.checkAndKeep(ctx, h)
+			views[i] = d.checkAndKeep(ctx, holders[i])
 		}()
 	}
 	wg.Wait()
@@ -251,6 +265,17 @@ func (d *Desk) Get(ctx context.Context, identity string, topic uint32) (view Vie
 		}
 	}
 	return View{}, false
+}
+
+// longestWaitingFirst orders due, which indexes holders, by when each was
+// last checked. Holders never checked come first, in the order of the file.
+func (d *Desk) longestWaitingFirst(holders []Holder, due []int) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	slices.SortStableFunc(due, func(a, b int) int {
+		return d.tried[holderKey{holders[a].Identity, holders[a].Topic}].Compare(
+			d.tried[holderKey{holders[b].Identity, holders[b].Topic}])
+	})
 }
 
 // recent returns the status the list may reuse for h, if there is one.
@@ -272,6 +297,7 @@ func (d *Desk) checkAndKeep(ctx context.Context, h Holder) View {
 	k := holderKey{h.Identity, h.Topic}
 	d.mu.Lock()
 	gen := d.gen[k]
+	d.tried[k] = d.cfg.Now()
 	d.mu.Unlock()
 
 	v := d.check(ctx, h)
@@ -292,6 +318,7 @@ func (d *Desk) forget(identity string, topic uint32) {
 	defer d.mu.Unlock()
 	d.gen[k]++
 	delete(d.checked, k)
+	delete(d.tried, k) // check them first: something just changed
 }
 
 func (d *Desk) check(ctx context.Context, h Holder) View {

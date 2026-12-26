@@ -14,11 +14,17 @@
 {{if .Attention}}
 <h1>{{len .Attention}} need you</h1>
 {{template "rows" .Attention}}
+{{else if .Unchecked}}
+<h1>Nobody checked so far needs you</h1>
 {{else if or .Fine .Cancelled}}
 <h1>Nobody needs you today</h1>
 {{else}}
 <h1>No holders yet</h1>
 <p class="muted">When somebody has passed your KYC checks, approve them below.</p>
+{{end}}
+{{if .Unchecked}}
+<h2>{{len .Unchecked}} not checked yet</h2>
+{{template "rows" .Unchecked}}
 {{end}}
 {{if .Fine}}
 <h2>Active</h2>
@@ -28,7 +34,7 @@
 <h2>Cancelled</h2>
 {{template "rows" .Cancelled}}
 {{end}}
-{{if or .Attention .Fine .Cancelled}}
+{{if or .Attention .Unchecked .Fine .Cancelled}}
 <p class="fine-print">What this page shows can be up to a minute old. A holder's own page is always checked against the network when you open it.</p>
 {{end}}
 <h2>Approve a holder</h2>

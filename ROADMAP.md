@@ -11,7 +11,7 @@ The rest of the documentation: [`PRD`](docs/PRD.md), [`ARCHITECTURE`](docs/ARCHI
 [`ESSENTIALS`](docs/ARCHITECTURE_ESSENTIALS.md), [`structure`](docs/project_structure.md),
 [`LIMITATIONS`](docs/LIMITATIONS.md), [`THREAT_MODEL`](docs/THREAT_MODEL.md).
 
-## Where it stands (22 December 2026)
+## Where it stands (26 December 2026)
 
 Built, tested, and run on testnet: signing in OpenZeppelin's exact format, the issuer contract with
 cancel and restore, the issuer's screen, the investor page, tagged releases, and all of Phase 1.
@@ -46,6 +46,7 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [x] 1.10 Prove the screen's status reading against a real identity contract on testnet. The testnet scripts sign with `holderpass sign` and do the rest with stellar-cli, so the Go code that finds the issuer's claim (by OpenZeppelin's claim id since 2026-12-21) is tested only against a fake server and OpenZeppelin's vectors. Have `check-cancel-on-a-real-token.sh` read the holder through it before and after the cancel (M, 2026-12-22: the script reads Alice and Bob through `internal/chain` at every step; on testnet the screen's reading matched the token's verdict each time, and asking for a wrong answer fails)
 - [x] 1.11 Testnet's storage fees rose about two hundred times, so the 5 XLM fee limit refused an investor's first claim and the screen's Cancel button. Raise it to 200 XLM, give a high fee its own message instead of the scam warning, and test both (S, 2026-12-22: fees returned to normal the same day; the higher limit is for the next time)
 - [x] 1.12 Release the fee limit: v0.1.0's binary still has 5 XLM, so it would refuse to cancel if fees rose again (S, 2026-12-24: released in v0.1.1)
+- [x] 1.13 With more than 50 holders, the list never reached the later ones unless it was reloaded within a minute, because the first 50 used up every load. Check those waiting longest first, and list the unchecked apart (S, 2026-12-26: in the source; not in a release yet)
 
 ## Phase 2: it keeps working when OpenZeppelin moves
 
@@ -158,6 +159,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | Holders past the 50th are now reached by the issuer's screen: 1.13 done |
 | 2026-12-24 | A short video of the demo added to the README: 5.2 started |
 | 2026-12-24 | The current investor page tried with the real Varial wallet on testnet: 3.5 done |
 | 2026-12-24 | Version 0.1.1 released with the higher fee limit and the Phase 1 fixes: 1.12 done |

@@ -217,6 +217,8 @@ func (s *server) renderHome(w http.ResponseWriter, r *http.Request, code int, pr
 			p.Fine = append(p.Fine, row)
 		case desk.Cancelled:
 			p.Cancelled = append(p.Cancelled, row)
+		case desk.NotChecked:
+			p.Unchecked = append(p.Unchecked, row)
 		default:
 			p.Attention = append(p.Attention, row)
 		}
@@ -326,13 +328,14 @@ func (s *server) find(w http.ResponseWriter, r *http.Request) (desk.View, bool) 
 // ---- rendering ----
 
 type page struct {
-	SignedIn                   bool
-	Network                    string
-	Error                      string
-	Attention, Fine, Cancelled []row
-	Holder                     *row
-	Command, Link              string
-	CanCancel                  bool
+	SignedIn             bool
+	Network              string
+	Error                string
+	Attention, Unchecked []row
+	Fine, Cancelled      []row
+	Holder               *row
+	Command, Link        string
+	CanCancel            bool
 }
 
 type row struct {
@@ -374,6 +377,8 @@ func (s *server) row(v desk.View) row {
 		r.Label, r.Kind, r.Detail = "Active", "ok", "Valid until "+until+"."
 	case desk.Cancelled:
 		r.Label, r.Kind, r.Detail = "Cancelled", "off", "None of their claims from you are accepted. Only the issuer contract's owner can restore them."
+	case desk.NotChecked:
+		r.Label, r.Kind, r.Detail = "Not checked yet", "wait", v.Problem
 	default:
 		r.Label, r.Kind, r.Detail = "Could not check", "bad", v.Problem
 	}

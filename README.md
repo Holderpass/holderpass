@@ -96,6 +96,7 @@ Approving a holder signs their claim. On OpenZeppelin's identity contract only t
 | Locked out | No valid claim on chain and none waiting for them. |
 | Cancelled | Cancelled on the issuer contract. |
 | Could not check | The network didn't answer. It never guesses that somebody is fine. |
+| Not checked yet | One load of the list checks at most 50 holders, those waiting longest first. Reload to check more. |
 
 ### What running it means
 

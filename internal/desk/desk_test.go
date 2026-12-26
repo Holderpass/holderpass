@@ -42,13 +42,17 @@ type fakeChain struct {
 	err        error
 	cancelErr  error
 	cancels    int
-	reads      atomic.Int64 // IsCancelled calls: one per holder checked
-	duringRead func()       // runs inside IsCancelled, to change things mid-check
+	reads      atomic.Int64    // IsCancelled calls: one per holder checked
+	failFor    map[string]bool // holders whose check always fails
+	duringRead func()          // runs inside IsCancelled, to change things mid-check
 }
 
 func (f *fakeChain) Nonce(context.Context, string, uint32) (uint32, error) { return f.nonce, f.err }
-func (f *fakeChain) IsCancelled(context.Context, string, uint32) (bool, error) {
+func (f *fakeChain) IsCancelled(_ context.Context, identity string, _ uint32) (bool, error) {
 	f.reads.Add(1)
+	if f.failFor[identity] {
+		return false, errors.New("the network did not answer")
+	}
 	cancelled, err := f.cancelled, f.err // the answer, before anything changes
 	if f.duringRead != nil {
 		f.duringRead()
@@ -491,7 +495,7 @@ func TestOneLoadChecksALimitedNumberOfHolders(t *testing.T) {
 	}
 	unchecked := 0
 	for _, v := range views {
-		if v.Status == Unknown {
+		if v.Status == NotChecked {
 			unchecked++
 			if !strings.Contains(v.Problem, "Not checked yet") {
 				t.Fatalf("an unchecked holder says %q", v.Problem)
@@ -502,9 +506,78 @@ func TestOneLoadChecksALimitedNumberOfHolders(t *testing.T) {
 		t.Fatalf("%d holders unchecked, want 10", unchecked)
 	}
 	for _, v := range d.List(context.Background()) {
-		if v.Status == Unknown {
+		if v.Status == NotChecked {
 			t.Fatalf("still unchecked on the next load: %+v", v)
 		}
+	}
+}
+
+// notChecked is the holders one load of the list did not get to.
+func notChecked(views []View) map[string]bool {
+	left := map[string]bool{}
+	for _, v := range views {
+		if strings.Contains(v.Problem, "Not checked yet") {
+			left[v.Identity] = true
+		}
+	}
+	return left
+}
+
+// An issuer who opens the list now and then, with more holders than one load
+// checks, still gets to every one of them.
+func TestHoldersLeftOutAreCheckedOnTheNextLoad(t *testing.T) {
+	f := &fakeChain{valid: map[string]bool{}}
+	d := newDesk(t, f, nil)
+	clock := now
+	d.cfg.Now = func() time.Time { return clock }
+	addHolders(d, ChecksPerList+10)
+
+	first := notChecked(d.List(context.Background()))
+	if len(first) != 10 {
+		t.Fatalf("%d holders left out, want 10", len(first))
+	}
+	clock = clock.Add(2 * CheckedFor) // long enough that every check has gone stale
+	for id := range notChecked(d.List(context.Background())) {
+		if first[id] {
+			t.Fatalf("%s was left out twice in a row", id)
+		}
+	}
+}
+
+// Holders whose check keeps failing must not use up every load.
+func TestFailingHoldersDoNotCrowdOutTheRest(t *testing.T) {
+	f := &fakeChain{valid: map[string]bool{}, failFor: map[string]bool{}}
+	d := newDesk(t, f, nil)
+	addHolders(d, ChecksPerList+10)
+	for _, h := range d.holders()[:ChecksPerList] {
+		f.failFor[h.Identity] = true
+	}
+
+	first := notChecked(d.List(context.Background()))
+	for id := range notChecked(d.List(context.Background())) {
+		if first[id] {
+			t.Fatalf("%s was left out twice in a row", id)
+		}
+	}
+}
+
+// Somebody just approved is checked on the next load, wherever they are in
+// the file.
+func TestAJustApprovedHolderIsCheckedFirst(t *testing.T) {
+	f := &fakeChain{acceptAll: true, valid: map[string]bool{}}
+	d := newDesk(t, f, nil)
+	clock := now
+	d.cfg.Now = func() time.Time { return clock }
+	addHolders(d, ChecksPerList+10)
+
+	d.List(context.Background())
+	clock = clock.Add(2 * CheckedFor)
+	changed := d.holders()[ChecksPerList-1].Identity
+	if err := d.Issue(context.Background(), changed, 1, "", 365); err != nil {
+		t.Fatal(err)
+	}
+	if notChecked(d.List(context.Background()))[changed] {
+		t.Fatal("the holder just approved was left out")
 	}
 }
 
