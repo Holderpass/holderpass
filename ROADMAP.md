@@ -47,8 +47,8 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [x] 1.10 Prove the screen's status reading against a real identity contract on testnet. The testnet scripts sign with `holderpass sign` and do the rest with stellar-cli, so the Go code that finds the issuer's claim (by OpenZeppelin's claim id since 2026-12-21) is tested only against a fake server and OpenZeppelin's vectors. Have `check-cancel-on-a-real-token.sh` read the holder through it before and after the cancel (M, 2026-12-22: the script reads Alice and Bob through `internal/chain` at every step; on testnet the screen's reading matched the token's verdict each time, and asking for a wrong answer fails)
 - [x] 1.11 Testnet's storage fees rose about two hundred times, so the 5 XLM fee limit refused an investor's first claim and the screen's Cancel button. Raise it to 200 XLM, give a high fee its own message instead of the scam warning, and test both (S, 2026-12-22: fees returned to normal the same day; the higher limit is for the next time)
 - [x] 1.12 Release the fee limit: v0.1.0's binary still has 5 XLM, so it would refuse to cancel if fees rose again (S, 2026-12-24: released in v0.1.1)
-- [x] 1.13 With more than 50 holders, the list never reached the later ones unless it was reloaded within a minute, because the first 50 used up every load. Check those waiting longest first, and list the unchecked apart (S, 2026-12-26: in the source; not in a release yet)
-- [x] 1.14 The screen called a holder "Active" after checking only their claim. Say "Claim valid" and what is not checked (S, 2026-12-26: in the source; not in a release yet)
+- [x] 1.13 With more than 50 holders, the list never reached the later ones unless it was reloaded within a minute, because the first 50 used up every load. Check those waiting longest first, and list the unchecked apart (S, 2026-12-26: released in v0.1.2)
+- [x] 1.14 The screen called a holder "Active" after checking only their claim. Say "Claim valid" and what is not checked (S, 2026-12-26: released in v0.1.2)
 - [ ] 1.15 Match what the token does: given its identity registry, say when a wallet is not registered, is frozen, or is missing a claim on another topic (L)
 - [ ] 1.16 The web server limits only how long request headers may take. Limit the whole request too (S)
 
@@ -171,6 +171,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | Version 0.1.2 released with the two screen fixes: 1.13 and 1.14 are now in a download |
 | 2026-12-26 | Issue plan rewritten without the finished work, and the tasks that had no item added here: 1.16, 2.7, 3.6, 4.7 to 4.12 |
 | 2026-12-26 | `scripts/test-stack.sh` sets up a token, the issuer contract, one investor and the screen with one command: 0.9 done |
 | 2026-12-26 | Two faults on the issuer's screen fixed: holders past the 50th are now reached, and "Active" is now "Claim valid": 1.13 and 1.14 done, 1.15 added |
