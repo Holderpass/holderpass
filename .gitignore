@@ -21,3 +21,6 @@
 # The investor page
 /investor/node_modules/
 /investor/dist/
+
+# The setup scripts/test-stack.sh makes, with throwaway testnet keys
+/.test-stack/

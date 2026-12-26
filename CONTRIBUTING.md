@@ -32,6 +32,8 @@ stellar contract build
 
 CI runs the same things on every pull request.
 
+To try a change on testnet, `./scripts/test-stack.sh` sets up a token with one investor and runs the screen built from your working copy. The contracts it deploys are the compiled ones in `investor/demo-contracts`, so a change to `contracts/issuer` does not show there.
+
 If you changed how claims are signed, verified or cancelled, also run the two scripts in [`scripts/`](scripts). They deploy OpenZeppelin's contracts to testnet with throwaway accounts and check the real behaviour. They're slow and they aren't part of CI, so say in your pull request whether you ran them.
 
 ## Sending a change

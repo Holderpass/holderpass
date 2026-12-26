@@ -51,6 +51,7 @@ holderpass/
 
   scripts/
     check-against-openzeppelin.sh      deploys OpenZeppelin's example issuer to testnet and checks our signatures against it
+    test-stack.sh                      one command: a testnet token that trusts a new issuer, one investor approved, the screen running
     check-cancel-on-a-real-token.sh    deploys OpenZeppelin's token, shows cancelling blocks one holder, and reads each step through the screen's code
     check_roadmap.py                   fails CI when a change neither updates ROADMAP.md nor says why not
     test_check_roadmap.py              tests for that check, using throwaway git repositories

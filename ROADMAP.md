@@ -29,6 +29,7 @@ Documents, checks and housekeeping. Nothing here changes behaviour.
 - [x] 0.6 Dependabot for Go modules, npm, Cargo and the GitHub Actions pins. Its pull requests will not touch this file, so decide how the roadmap check treats them (S, 2026-12-24)
 - [x] 0.7 README: link the documents, show the roadmap rule in CONTRIBUTING (S, 2026-12-20)
 - [ ] 0.8 Remove the old `../claims/test/` leftovers from the author's machine so nobody confuses them with the repository (S, local only)
+- [x] 0.9 One command brings up a token on testnet that trusts a new issuer, with one investor approved and the screen running, so anyone can try it without copying addresses (M, 2026-12-26: `scripts/test-stack.sh`)
 
 ## Phase 1: the screen tells the truth under load and under accident
 
@@ -161,6 +162,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | `scripts/test-stack.sh` sets up a token, the issuer contract, one investor and the screen with one command: 0.9 done |
 | 2026-12-26 | Two faults on the issuer's screen fixed: holders past the 50th are now reached, and "Active" is now "Claim valid": 1.13 and 1.14 done, 1.15 added |
 | 2026-12-24 | A short video of the demo added to the README: 5.2 started |
 | 2026-12-24 | The current investor page tried with the real Varial wallet on testnet: 3.5 done |

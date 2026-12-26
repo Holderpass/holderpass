@@ -10,7 +10,7 @@
 
 Some tokens may only be held by people who have passed an identity check (KYC). Tokens built on OpenZeppelin's Stellar RWA contracts ([SEP-57](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0057.md)) check this on every transfer: the holder needs a claim signed by a trusted issuer. OpenZeppelin provides the contracts that check claims. **Holderpass is for the company that has to sign them:** approve a holder, see who needs to renew, and cancel one person who fails a later check.
 
-**[Try the demo](https://holderpass.github.io/holderpass/demo.html)** (no wallet) · [Testnet records](#cancel-one-holder) · [Run it](#run-the-issuers-screen) · [Investor page](#the-investors-page) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+**[Try the demo](https://holderpass.github.io/holderpass/demo.html)** (no wallet) · [Testnet records](#cancel-one-holder) · [One-command setup](#try-the-whole-setup-with-one-command) · [Run it](#run-the-issuers-screen) · [Investor page](#the-investors-page) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 > [!IMPORTANT]
 > Holderpass is early and works on Stellar testnet only. It is not audited, so don't use it on mainnet. It does not perform KYC: it signs a decision that a person or a KYC provider has already made.
@@ -37,6 +37,20 @@ https://github.com/user-attachments/assets/62cee64f-c19f-45fc-b78d-06bbe60d929d
 3. the company cancels that investor, and the next send is refused
 
 The page plays both sides with throwaway keys made in your browser. To run the real thing, with your own keys and token, see below.
+
+## Try the whole setup with one command
+
+On testnet, with your own copy of everything: OpenZeppelin's token, a new Holderpass issuer it trusts, one investor registered and approved, and the issuer's screen. You need [stellar-cli](https://developers.stellar.org/docs/tools/cli), Go, bash and curl (tried on Linux under WSL).
+
+```sh
+git clone https://github.com/Holderpass/holderpass.git
+cd holderpass
+./scripts/test-stack.sh
+```
+
+It asks you to choose a password, deploys for about three minutes, and leaves the screen running at http://127.0.0.1:8787. The investor shows as "Waiting for them". In a second terminal, `./scripts/test-stack.sh accept` plays the investor: they add their claim and the token accepts them. Then cancel them on the screen.
+
+To be the investor yourself with [the investor's page](#the-investors-page), start it with `INVESTOR=G...` (your wallet's address). Everything it makes is kept in `.test-stack/`; `--fresh` starts over.
 
 ## Run the issuer's screen
 
