@@ -1,5 +1,5 @@
-// Package chain reads a Holderpass issuer contract and the holders' identity
-// contracts through Stellar RPC, and sends cancellations.
+// Package chain reads a Holderpass issuer contract, the holders' identity
+// contracts and a token through Stellar RPC, and sends cancellations.
 package chain
 
 import (
@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -100,12 +101,17 @@ func (c *Client) IsCancelled(ctx context.Context, identity string, topic uint32)
 // false with no error only when the contract looked at the claim and refused
 // it. If the question could not be asked, that is an error.
 func (c *Client) IsClaimValid(ctx context.Context, identity string, topic uint32, signature, data []byte) (bool, error) {
+	return c.claimAccepted(ctx, c.issuer, identity, topic, ed25519Scheme, signature, data)
+}
+
+// claimAccepted is IsClaimValid for any issuer contract and scheme.
+func (c *Client) claimAccepted(ctx context.Context, issuer, identity string, topic, scheme uint32, signature, data []byte) (bool, error) {
 	id, err := addressVal(identity)
 	if err != nil {
 		return false, err
 	}
-	resp, _, err := c.simulate(ctx, readSource, 0, c.issuer, "is_claim_valid",
-		id, u32Val(topic), u32Val(ed25519Scheme), bytesVal(signature), bytesVal(data))
+	resp, _, err := c.simulate(ctx, readSource, 0, issuer, "is_claim_valid",
+		id, u32Val(topic), u32Val(scheme), bytesVal(signature), bytesVal(data))
 	if err != nil {
 		return false, err
 	}
@@ -142,14 +148,7 @@ func (c *Client) InstalledClaim(ctx context.Context, identity string, topic uint
 	if !ok || list == nil {
 		return nil, fmt.Errorf("get_claim_ids_by_topic: contract returned %s, want a list", ids.Type)
 	}
-	found := false
-	for _, id := range *list {
-		if b, ok := id.GetBytes(); ok && bytes.Equal(b, want[:]) {
-			found = true
-			break
-		}
-	}
-	if !found {
+	if !hasID(*list, want[:]) {
 		return nil, nil
 	}
 	v, err := c.read(ctx, identity, "get_claim", bytesVal(want[:]))
@@ -300,6 +299,11 @@ func (c *Client) read(ctx context.Context, contract, function string, args ...xd
 	if err != nil {
 		return xdr.ScVal{}, err
 	}
+	return result(function, resp)
+}
+
+// result is the value a simulated call returned.
+func result(function string, resp protocol.SimulateTransactionResponse) (xdr.ScVal, error) {
 	if resp.Error != "" {
 		return xdr.ScVal{}, fmt.Errorf("%s: %s", function, firstLine(resp.Error))
 	}
@@ -345,6 +349,13 @@ func (c *Client) simulate(ctx context.Context, source string, sequence int64, co
 		return protocol.SimulateTransactionResponse{}, nil, fmt.Errorf("asking the RPC server: %w", err)
 	}
 	return resp, op, nil
+}
+
+func hasID(list xdr.ScVec, want []byte) bool {
+	return slices.ContainsFunc(list, func(id xdr.ScVal) bool {
+		b, ok := id.GetBytes()
+		return ok && bytes.Equal(b, want)
+	})
 }
 
 func decodeClaim(v xdr.ScVal) (*Claim, string, error) {
