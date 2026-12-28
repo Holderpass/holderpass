@@ -49,7 +49,7 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [x] 1.12 Release the fee limit: v0.1.0's binary still has 5 XLM, so it would refuse to cancel if fees rose again (S, 2026-12-24: released in v0.1.1)
 - [x] 1.13 With more than 50 holders, the list never reached the later ones unless it was reloaded within a minute, because the first 50 used up every load. Check those waiting longest first, and list the unchecked apart (S, 2026-12-26: released in v0.1.2)
 - [x] 1.14 The screen called a holder "Active" after checking only their claim. Say "Claim valid" and what is not checked (S, 2026-12-26: released in v0.1.2)
-- [x] 1.15 Match what the token does: given its identity registry, say when a wallet is not registered, is frozen, or is missing a claim on another topic (L, 2026-12-28: `serve -token -identity-registry` and a wallet per holder; the yes or no is the token verifier's own `verify_identity`, compared with OpenZeppelin's token on testnet. The compliance contract's transfer rules are not checked. Not in a release yet)
+- [x] 1.15 Match what the token does: given its identity registry, say when a wallet is not registered, is frozen, or is missing a claim on another topic (L, 2026-12-28: `serve -token -identity-registry` and a wallet per holder; the yes or no is the token verifier's own `verify_identity`, compared with OpenZeppelin's token on testnet by `scripts/check-what-the-screen-says.sh`. The compliance contract's transfer rules are not checked. Not in a release yet)
 - [ ] 1.16 The web server limits only how long request headers may take. Limit the whole request too (S)
 
 ## Phase 2: it keeps working when OpenZeppelin moves
@@ -115,7 +115,7 @@ Open the screen: https://kyc.example.com
 - [ ] 4.8 `holderpass list`: who needs chasing, as CSV or JSON (M)
 - [ ] 4.9 Cancel a holder who is not on the list, for when the file is lost or the claim was signed on the command line (M)
 - [ ] 4.10 Keyboard and screen reader pass on the screen and the investor page (S)
-- [x] 4.11 After 1.15: show the commands for whatever a new holder is still missing (M, 2026-12-28: the holder's page shows the filled-in command to register the wallet or to make the token accept the issuer contract, both run on testnet. A claim that must come from somebody else's issuer has no command)
+- [x] 4.11 After 1.15: show the commands for whatever a new holder is still missing (M, 2026-12-28: the holder's page shows the filled-in command to register the wallet or to make the token accept the issuer contract, both run on testnet by `scripts/check-what-the-screen-says.sh`. A claim that must come from somebody else's issuer has no command)
 - [ ] 4.12 Decide how a fixed issuer contract would replace a live one (M)
 
 ## Phase 5: proof anyone can repeat

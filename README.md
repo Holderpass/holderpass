@@ -52,7 +52,7 @@ cd holderpass
 ./scripts/test-stack.sh
 ```
 
-It asks you to choose a password, deploys for about three minutes, and leaves the screen running at http://127.0.0.1:8787. The investor shows as "Waiting for them". In a second terminal, `./scripts/test-stack.sh accept` plays the investor: they add their claim and the token accepts them. Then cancel them on the screen.
+It asks you to choose a password, deploys for about three minutes, and leaves the screen running at http://127.0.0.1:8787. The investor shows as "Waiting for them", and under it that the token will refuse them. In a second terminal, `./scripts/test-stack.sh accept` plays the investor: they add their claim, the token accepts them and the screen says its checks pass. Then cancel them on the screen.
 
 To be the investor yourself with [the investor's page](#the-investors-page), start it with `INVESTOR=G...` (your wallet's address). Everything it makes is kept in `.test-stack/`; `--fresh` starts over.
 
@@ -136,7 +136,7 @@ The yes or no is the token's own: its verifier is asked `verify_identity`, the c
 
 Where a command would fix it (register the wallet, or make the token accept your issuer contract), the holder's page shows it, filled in. Whoever runs the token runs it: Holderpass never holds the token admin's key.
 
-This part is newer than the latest release: until the next one, get it with `go install github.com/holderpass/holderpass/cmd/holderpass@main`.
+`./scripts/check-what-the-screen-says.sh` compares the screen with OpenZeppelin's token on testnet, state by state, and runs the commands it shows. This part is newer than the latest release: until the next one, get it with `go install github.com/holderpass/holderpass/cmd/holderpass@main`.
 
 ### What running it means
 

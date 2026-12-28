@@ -14,18 +14,21 @@
 # HOLDERPASS_LISTEN changes the screen's address (default 127.0.0.1:8787).
 # HOLDERPASS_ADMIN_PASSWORD is asked for if it is not set.
 #
-# Everything is kept in .test-stack/, which git ignores. Its keys are for
+# Everything is kept in .test-stack/ (or HOLDERPASS_STACK_DIR), which git ignores. Its keys are for
 # testnet only and are worth nothing.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
-dir="$here/.test-stack"
+dir=${HOLDERPASS_STACK_DIR:-$here/.test-stack}
 wasm="$here/investor/demo-contracts"
 log="$dir/setup.log"
 listen=${HOLDERPASS_LISTEN:-127.0.0.1:8787}
 url="http://$listen"
 net=(--network testnet)
 export STELLAR_CONFIG_HOME="$dir/stellar"
+# stellar-cli offers the lowest fee there is (100 stroops), which a busy testnet
+# leaves waiting until it times out. Testnet XLM is free.
+export STELLAR_INCLUSION_FEE=${STELLAR_INCLUSION_FEE:-10000}
 
 die() { echo "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null || die "This needs $1, which was not found. $2"; }
@@ -180,8 +183,8 @@ if [ ! -f "$dir/stack.env" ]; then
   quietly invoke admin "$registry" add_identity --account "$wallet" --identity "$identity" \
     --initial_profiles "$profile" --operator "$admin"
 
-  printf '%s=%s\n' issuer "$issuer" token "$token" registry "$registry" identity "$identity" \
-    wallet "$wallet" own_wallet "$own_wallet" >"$dir/stack.env"
+  printf '%s=%s\n' issuer "$issuer" token "$token" registry "$registry" topics "$topics" \
+    identity "$identity" wallet "$wallet" own_wallet "$own_wallet" >"$dir/stack.env"
 else
   . "$dir/stack.env"
   if [ -n "$investor_wallet" ] && [ "$investor_wallet" != "$wallet" ]; then
@@ -194,10 +197,19 @@ fi
 # Emptied here, not by the redirect below: that happens in the background, and
 # the last run's "running" line must not be there to be read before it does.
 : >"$dir/screen.log"
+# The screen also reports what the token says, unless HOLDERPASS_BIN is an
+# older holderpass that cannot.
+token_flags=()
+# -help prints the usage and exits with an error, hence the "|| true".
+usage=$("$bin" serve -help 2>&1 || true)
+if grep -q -- -identity-registry <<<"$usage"; then
+  token_flags=(-token "$token" -identity-registry "$registry")
+fi
 HOLDERPASS_SIGNING_KEY=$(stellar keys secret signer) \
   HOLDERPASS_CANCELLER_KEY=$(stellar keys secret guard) \
   HOLDERPASS_ADMIN_PASSWORD=$password \
   "$bin" serve -network testnet -issuer "$issuer" -data "$dir/holders.json" -listen "$listen" \
+  ${token_flags[@]+"${token_flags[@]}"} \
   >>"$dir/screen.log" 2>&1 &
 screen=$!
 trap 'kill "$screen" 2>/dev/null || true' EXIT
@@ -220,7 +232,7 @@ if ! grep -q "$identity" "$dir/holders.json" 2>/dev/null; then
   echo "Approving the investor"
   printf '%s' "$password" | curl -sS -o /dev/null -c "$dir/cookies" --data-urlencode token@- "$url/login"
   code=$(curl -sS -o "$dir/approve.html" -w '%{http_code}' -b "$dir/cookies" \
-    -d "identity=$identity" -d topic=1 -d days=365 -d reference=test-investor "$url/holders")
+    -d "identity=$identity" -d topic=1 -d days=365 -d reference=test-investor -d "wallet=$wallet" "$url/holders")
   rm -f "$dir/cookies"
   [ "$code" = 303 ] || die "The screen did not approve the investor (HTTP $code). See $dir/approve.html."
   rm -f "$dir/approve.html"
