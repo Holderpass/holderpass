@@ -19,7 +19,9 @@ Some tokens may only be held by people who have passed an identity check (KYC). 
 > [!IMPORTANT]
 > Holderpass is early and works on Stellar testnet only. It is not audited, so don't use it on mainnet. It does not perform KYC: it signs a decision that a person or a KYC provider has already made.
 
-![The Holderpass screen on testnet: one holder waiting to add their claim, one whose claim runs out in 19 days, one cancelled](docs/issuer-screen.jpg)
+![The Holderpass screen on testnet: two holders with a valid claim. The token accepts customer 101, and would refuse customer 102 because the wallet is frozen](docs/issuer-screen.jpg)
+
+Both holders have a valid claim; the token treats them differently, and the screen says so. Customer 101 [added their claim](https://stellar.expert/explorer/testnet/tx/5ce77b308d16d3b194b9d0f4f30e216353a25cc2a8f858ced325b746047341f9) and passes. Customer 102 [added theirs](https://stellar.expert/explorer/testnet/tx/f394b5226cb2aca7c792c2fc9b698872bbfac9b491307ab9ed1bafa25284c17a) too, then the token's admin [froze their wallet](https://stellar.expert/explorer/testnet/tx/c04173d94e130f1a55b14c6de506e29568e2cf7e6b5ecf0ecac50895b5ade645), so the token refuses them. Testnet, 28 December 2026; see [what the token says](#what-the-token-says).
 
 It has four parts:
 
