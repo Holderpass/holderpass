@@ -15,6 +15,13 @@
   {{with .Wallet}}<dt>Wallet</dt><dd><code>{{.}}</code></dd>{{end}}
 </dl>
 {{end}}
+{{if .Fixes}}
+<h2>What is missing</h2>
+{{range .Fixes}}
+<p class="muted">{{.Text}}</p>
+{{with .Command}}<pre class="fix">{{.}}</pre>{{end}}
+{{end}}
+{{end}}
 {{with .Link}}
 <h2>Send them this link</h2>
 <p class="muted">They open it, connect their wallet and press one button. Only their wallet can use it, and it contains nothing secret.</p>

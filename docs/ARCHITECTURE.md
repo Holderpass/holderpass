@@ -54,7 +54,8 @@ holder's wallet (`internal/chain/token.go`). The yes or no is the verifier's `ve
 call the token makes during a transfer, so Holderpass does not rebuild the token's rules. `paused`,
 `is_frozen` and the registry's `stored_identity` say why, and only after a refusal are the required
 claim topics and trusted issuers read, to name what is missing. `internal/desk/token.go` decides
-whether that needs the issuer's attention, and `internal/web/token.go` words it. Every call is a simulation: nothing is signed or sent.
+whether that needs the issuer's attention, and `internal/web/token.go` words it and writes the
+commands. Every call is a simulation: nothing is signed or sent.
 
 ## 4. The claim
 

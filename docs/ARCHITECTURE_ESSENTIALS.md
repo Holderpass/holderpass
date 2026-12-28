@@ -32,7 +32,7 @@ Go 1.26 (`claim`, `internal/chain`, `internal/desk`, `internal/web`, `cmd/holder
 15. **Pinned toolchains and actions.** Do not move `stellar-tokens` or `soroban-sdk` without running both testnet scripts.
 
 16. **The demo page holds only keys it made a moment ago.** It never opens a wallet, and never takes a key or a contract from a link or a form. It shows "refused" only for the token's own error 304.
-17. **The token's yes or no is the token's own.** `verify_identity` is asked; its rules are never rebuilt here.
+17. **The token's yes or no is the token's own.** `verify_identity` is asked; its rules are never rebuilt here. Commands that change the token are shown, never run, and no token admin key is read.
 
 ## Where things live
 

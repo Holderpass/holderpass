@@ -91,7 +91,7 @@ Status: **Built** (code, tests and a testnet run), **Partial**, **Not built**.
 | FR-8 | The page refuses anything that is not exactly one `add_claim` call | Built (tests for each refusal) |
 | FR-18 | A demo anyone can run in a browser with no wallet, on a test token made for that visit | Built (`demo.html`, run in a browser against testnet) |
 | FR-9 | Status never guesses when the network does not answer | Built |
-| FR-19 | With a token set, the screen says whether the token would accept each holder's wallet and why not | Built, checked against OpenZeppelin's token on testnet; not in a release yet |
+| FR-19 | With a token set, the screen says whether the token would accept each holder's wallet and why not, and shows the command for what the token's admin can fix | Built, checked against OpenZeppelin's token on testnet; not in a release yet |
 | FR-10 | Tagged releases with binaries for five systems and the compiled contract | Built (v0.1.2) |
 | FR-11 | Check against BootNode's issuer as well as OpenZeppelin's | **Not built** |
 | FR-12 | More wallets, phones | **Not built** |

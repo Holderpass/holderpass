@@ -282,8 +282,8 @@ func (s *server) setWallet(w http.ResponseWriter, r *http.Request) {
 func (s *server) renderHolder(w http.ResponseWriter, code int, v desk.View, problem string) {
 	row := s.row(v)
 	p := page{SignedIn: true, Network: s.cfg.Network, Holder: &row, Error: problem,
-		CheckToken: s.cfg.Registry != "",
-		CanCancel:  s.cfg.CanCancel && v.Status != desk.Cancelled}
+		CheckToken: s.cfg.Registry != "", Fixes: s.fixes(v),
+		CanCancel: s.cfg.CanCancel && v.Status != desk.Cancelled}
 	if v.Stamp != nil && (v.Status == desk.WaitingForHolder || v.Status == desk.RenewalWaiting) {
 		p.Link = s.investorLink(v)
 		p.Command = fmt.Sprintf(`stellar contract invoke \
@@ -367,6 +367,7 @@ type page struct {
 	Command, Link        string
 	CanCancel            bool
 	CheckToken           bool // a token is set
+	Fixes                []fix
 }
 
 type row struct {

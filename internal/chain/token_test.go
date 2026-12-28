@@ -135,19 +135,19 @@ func TestTokenStanding(t *testing.T) {
 			Standing{Verdict: OtherIdentity, Identity: otherID}},
 		{"our claim not added yet",
 			fakeToken{registered: identityID, refuses: true, required: map[uint32][]string{1: ours}},
-			Standing{Verdict: MissingClaim, Missing: []Missing{{Topic: 1, Trusted: true}}, Topics: topicsID}},
+			Standing{Verdict: MissingClaim, Missing: []Missing{{Topic: 1, Trusted: true}}, Topics: topicsID, Ours: []uint32{1}}},
 		{"a second topic is required",
 			fakeToken{registered: identityID, refuses: true, required: map[uint32][]string{1: ours, 2: {otherID}},
 				held: map[uint32][]string{1: ours}},
-			Standing{Verdict: MissingClaim, Missing: []Missing{{Topic: 2, Trusted: false}}, Topics: topicsID}},
+			Standing{Verdict: MissingClaim, Missing: []Missing{{Topic: 2, Trusted: false}}, Topics: topicsID, Ours: []uint32{1}}},
 		{"a claim the issuer no longer accepts",
 			fakeToken{registered: identityID, refuses: true, required: map[uint32][]string{1: ours},
 				held: map[uint32][]string{1: ours}, invalid: map[string]bool{issuerID: true}},
-			Standing{Verdict: MissingClaim, Missing: []Missing{{Topic: 1, Trusted: true}}, Topics: topicsID}},
+			Standing{Verdict: MissingClaim, Missing: []Missing{{Topic: 1, Trusted: true}}, Topics: topicsID, Ours: []uint32{1}}},
 		{"a second trusted issuer's claim counts",
 			fakeToken{registered: identityID, refuses: true, required: map[uint32][]string{1: {issuerID, otherID}, 2: ours},
 				held: map[uint32][]string{1: {otherID}}},
-			Standing{Verdict: MissingClaim, Missing: []Missing{{Topic: 2, Trusted: true}}, Topics: topicsID}},
+			Standing{Verdict: MissingClaim, Missing: []Missing{{Topic: 2, Trusted: true}}, Topics: topicsID, Ours: []uint32{1, 2}}},
 		{"a topic nobody is trusted for is not required",
 			fakeToken{registered: identityID, refuses: true, required: map[uint32][]string{3: nil}},
 			Standing{Verdict: Refused}},
@@ -163,7 +163,7 @@ func TestTokenStanding(t *testing.T) {
 				t.Fatal(err)
 			}
 			if got.Verdict != c.want.Verdict || got.Identity != c.want.Identity || got.Topics != c.want.Topics ||
-				!slices.Equal(got.Missing, c.want.Missing) {
+				!slices.Equal(got.Missing, c.want.Missing) || !slices.Equal(got.Ours, c.want.Ours) {
 				t.Fatalf("got %+v, want %+v", got, c.want)
 			}
 		})

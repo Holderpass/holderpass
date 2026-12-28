@@ -87,6 +87,46 @@ func TestACancelledHolderTheTokenStillAcceptsIsFlagged(t *testing.T) {
 	has(t, page200(t, b, holderPath), "You cancelled this holder, but the token still accepts their wallet")
 }
 
+func TestNotRegisteredShowsTheCommandThatRegisters(t *testing.T) {
+	f := &fakeDesk{views: []desk.View{answered(desk.Active, chain.Standing{Verdict: chain.NotRegistered})}}
+	has(t, page200(t, withToken(t, f), holderPath), "What is missing", "--id "+registry, "-- add_identity",
+		"--account "+wallet, "--identity "+alice, "COUNTRY_CODE", "--operator ADMIN_ADDRESS", "--network testnet")
+}
+
+func TestMissingClaims(t *testing.T) {
+	missing := func(ours []uint32, list ...chain.Missing) string {
+		f := &fakeDesk{views: []desk.View{answered(desk.Active,
+			chain.Standing{Verdict: chain.MissingClaim, Missing: list, Topics: topics, Ours: ours})}}
+		return page200(t, withToken(t, f), holderPath)
+	}
+
+	t.Run("they have not added ours", func(t *testing.T) {
+		body := missing([]uint32{1}, chain.Missing{Topic: 1, Trusted: true})
+		has(t, body, "no valid claim for topic 1", "they need to add a claim signed here")
+		hasNot(t, body, "<pre class=\"fix\">")
+	})
+	t.Run("the token does not know our issuer", func(t *testing.T) {
+		has(t, missing(nil, chain.Missing{Topic: 1}), "-- add_trusted_issuer", "--id "+topics,
+			"--trusted_issuer "+issuer, "--claim_topics '[1]'")
+	})
+	t.Run("the token trusts us for another topic", func(t *testing.T) {
+		body := missing([]uint32{2}, chain.Missing{Topic: 1})
+		has(t, body, "-- update_issuer_claim_topics", "--claim_topics '[2,1]'")
+		hasNot(t, body, "add_trusted_issuer")
+	})
+	t.Run("another topic", func(t *testing.T) {
+		body := missing([]uint32{1, 3}, chain.Missing{Topic: 2}, chain.Missing{Topic: 3, Trusted: true})
+		has(t, body, "no valid claim for topic 2 and 3", "Topic 2: the claim must come from an issuer the token trusts",
+			"Approve them again with claim topic 3")
+		hasNot(t, body, "stellar contract invoke")
+	})
+}
+
+func TestACancelledHolderIsNotToldHowToGetIn(t *testing.T) {
+	f := &fakeDesk{views: []desk.View{answered(desk.Cancelled, chain.Standing{Verdict: chain.NotRegistered})}}
+	hasNot(t, page200(t, withToken(t, f), holderPath), "What is missing", "add_identity")
+}
+
 func TestWalletIsAskedForOnlyWhenATokenIsSet(t *testing.T) {
 	f := &fakeDesk{views: []desk.View{view(desk.Active, "customer 118")}}
 	without := signedIn(t, f, true)

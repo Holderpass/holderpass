@@ -31,7 +31,7 @@ holderpass/
                                   (lock*.go: one process per file, with the code for each operating system;
                                   token.go: the wallet, and whether the token's answer needs a look)
   internal/web/                   the issuer's screen: server-rendered pages, login, security headers
-    token.go                      how the token's answer is worded
+    token.go                      how the token's answer is worded, and the commands that fix it
     pages/*.html  pages/style.css the pages (embedded into the binary)
 
   contracts/issuer/               the issuer contract: OpenZeppelin's claim checks plus cancel and restore

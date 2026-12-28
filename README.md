@@ -134,6 +134,8 @@ holderpass serve -network testnet -issuer <issuer> -token <token> -identity-regi
 
 The yes or no is the token's own: its verifier is asked `verify_identity`, the call the token makes during a transfer. **Rules the token's compliance contract applies to a transfer, such as a maximum per holder, are not checked.**
 
+Where a command would fix it (register the wallet, or make the token accept your issuer contract), the holder's page shows it, filled in. Whoever runs the token runs it: Holderpass never holds the token admin's key.
+
 This part is newer than the latest release: until the next one, get it with `go install github.com/holderpass/holderpass/cmd/holderpass@main`.
 
 ### What running it means

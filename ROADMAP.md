@@ -115,7 +115,7 @@ Open the screen: https://kyc.example.com
 - [ ] 4.8 `holderpass list`: who needs chasing, as CSV or JSON (M)
 - [ ] 4.9 Cancel a holder who is not on the list, for when the file is lost or the claim was signed on the command line (M)
 - [ ] 4.10 Keyboard and screen reader pass on the screen and the investor page (S)
-- [ ] 4.11 After 1.15: show the commands for whatever a new holder is still missing (M)
+- [x] 4.11 After 1.15: show the commands for whatever a new holder is still missing (M, 2026-12-28: the holder's page shows the filled-in command to register the wallet or to make the token accept the issuer contract, both run on testnet. A claim that must come from somebody else's issuer has no command)
 - [ ] 4.12 Decide how a fixed issuer contract would replace a live one (M)
 
 ## Phase 5: proof anyone can repeat

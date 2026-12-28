@@ -48,9 +48,11 @@ type Standing struct {
 	// Missing lists the required claims the identity does not have, set for
 	// MissingClaim.
 	Missing []Missing
-	// Topics is the token's claim topics and issuers contract, set for
+	// Topics is the token's claim topics and issuers contract, and Ours the
+	// topics it accepts from our issuer contract. Both are set for
 	// MissingClaim.
 	Topics string
+	Ours   []uint32
 }
 
 // Missing is one claim topic the token requires and the identity cannot show.
@@ -132,11 +134,12 @@ func (t *Token) Standing(ctx context.Context, wallet, identity string) (Standing
 	}
 
 	// The token has said no. If finding out why fails, the no still stands.
-	missing, topics, err := t.missing(ctx, verifier, identity)
-	if err != nil || len(missing) == 0 {
+	why, err := t.missing(ctx, verifier, identity)
+	if err != nil || len(why.Missing) == 0 {
 		return Standing{Verdict: Refused}, nil
 	}
-	return Standing{Verdict: MissingClaim, Missing: missing, Topics: topics}, nil
+	why.Verdict = MissingClaim
+	return why, nil
 }
 
 // registeredIdentity is the identity contract the registry has for account, or
@@ -157,29 +160,29 @@ func (t *Token) registeredIdentity(ctx context.Context, account xdr.ScVal) (stri
 	return addressString("stored_identity", v)
 }
 
-// missing lists the topics the token requires for which identity holds no claim
-// that a trusted issuer accepts, the way verify_identity decides it. It also
-// returns the contract that lists those topics.
-func (t *Token) missing(ctx context.Context, verifier, identity string) ([]Missing, string, error) {
+// missing finds the topics the token requires for which identity holds no claim
+// that a trusted issuer accepts, the way verify_identity decides it. It fills
+// in everything a Standing says about a MissingClaim but the Verdict.
+func (t *Token) missing(ctx context.Context, verifier, identity string) (Standing, error) {
 	topics, err := t.client.readAddress(ctx, verifier, "claim_topics_and_issuers")
 	if err != nil {
-		return nil, "", err
+		return Standing{}, err
 	}
 	v, err := t.client.read(ctx, topics, "get_claim_topics_and_issuers")
 	if err != nil {
-		return nil, "", err
+		return Standing{}, err
 	}
 	required, ok := v.GetMap()
 	if !ok || required == nil {
-		return nil, "", fmt.Errorf("get_claim_topics_and_issuers: contract returned %s, want a map", v.Type)
+		return Standing{}, fmt.Errorf("get_claim_topics_and_issuers: contract returned %s, want a map", v.Type)
 	}
 
-	var missing []Missing
+	found := Standing{Topics: topics}
 	for _, entry := range *required {
 		topic, ok1 := entry.Key.GetU32()
 		issuers, ok2 := entry.Val.GetVec()
 		if !ok1 || !ok2 || issuers == nil {
-			return nil, "", errors.New("get_claim_topics_and_issuers: the contract returned an unexpected shape")
+			return Standing{}, errors.New("get_claim_topics_and_issuers: the contract returned an unexpected shape")
 		}
 		// A topic nobody is trusted for is skipped by the token too.
 		if len(*issuers) == 0 {
@@ -189,19 +192,23 @@ func (t *Token) missing(ctx context.Context, verifier, identity string) ([]Missi
 		for _, i := range *issuers {
 			address, err := addressString("get_claim_topics_and_issuers", i)
 			if err != nil {
-				return nil, "", err
+				return Standing{}, err
 			}
 			trusted = append(trusted, address)
 		}
+		ours := slices.Contains(trusted, t.client.issuer)
+		if ours {
+			found.Ours = append(found.Ours, uint32(topic))
+		}
 		has, err := t.hasClaim(ctx, identity, uint32(topic), trusted)
 		if err != nil {
-			return nil, "", err
+			return Standing{}, err
 		}
 		if !has {
-			missing = append(missing, Missing{Topic: uint32(topic), Trusted: slices.Contains(trusted, t.client.issuer)})
+			found.Missing = append(found.Missing, Missing{Topic: uint32(topic), Trusted: ours})
 		}
 	}
-	return missing, topics, nil
+	return found, nil
 }
 
 // hasClaim reports whether identity holds a claim for topic that one of issuers
