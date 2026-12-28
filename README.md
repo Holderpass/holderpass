@@ -1,12 +1,14 @@
-# Holderpass
+# Holderpass: KYC claims for regulated tokens on Stellar
 
-**Issue, renew and cancel KYC claims for regulated tokens on Stellar.**
-
+[![Built for Stellar](https://img.shields.io/badge/built%20for-Stellar-000000?logo=stellar&logoColor=white)](https://stellar.org)
+[![Soroban](https://img.shields.io/badge/smart%20contract-Soroban-7B61FF)](https://developers.stellar.org/docs/build/smart-contracts/overview)
 [![CI](https://github.com/Holderpass/holderpass/actions/workflows/ci.yml/badge.svg)](https://github.com/Holderpass/holderpass/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Holderpass/holderpass)](https://github.com/Holderpass/holderpass/releases/latest)
 ![Network](https://img.shields.io/badge/network-Stellar%20testnet-blue)
 ![Status](https://img.shields.io/badge/status-early%2C%20not%20audited-orange)
 [![Licence](https://img.shields.io/badge/licence-MIT-lightgrey)](LICENSE)
+
+**Built for Stellar.** Issue, renew and cancel KYC claims, with Go and a Soroban contract.
 
 Some tokens may only be held by people who have passed an identity check (KYC). Tokens built on OpenZeppelin's Stellar RWA contracts ([SEP-57](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0057.md)) check this on every transfer: the holder needs a claim signed by a trusted issuer. OpenZeppelin provides the contracts that check claims. **Holderpass is for the company that has to sign them:** approve a holder, see who needs to renew, and cancel one person who fails a later check.
 
