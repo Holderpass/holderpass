@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/Holderpass/.github/main/profile/logo.svg" alt="Holderpass logo" width="128"></p>
+
 # Holderpass: KYC claims for regulated tokens on Stellar
 
 [![Built for Stellar](https://img.shields.io/badge/built%20for-Stellar-000000?logo=stellar&logoColor=white)](https://stellar.org)
