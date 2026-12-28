@@ -38,6 +38,7 @@ re-reads it: a holder's page every time, the list at most a minute later.
 flowchart LR
   A[Issuer, in a browser] -->|password| S[holderpass serve, on the issuer's machine]
   S -->|reads and cancels| R[Stellar RPC]
+  S -->|asks, if a token is set| T
   S -->|signs claims| H[(holders.json)]
   S -->|link with the claim after #| I[Investor page, static]
   I -->|add_claim, signed by the holder's wallet| R
@@ -47,6 +48,13 @@ flowchart LR
 ```
 
 There is no Holderpass server. The only thing we host is a static page.
+
+**What the token says.** With `-token` and `-identity-registry`, the screen asks the token about each
+holder's wallet (`internal/chain/token.go`). The yes or no is the verifier's `verify_identity`, the
+call the token makes during a transfer, so Holderpass does not rebuild the token's rules. `paused`,
+`is_frozen` and the registry's `stored_identity` say why, and only after a refusal are the required
+claim topics and trusted issuers read, to name what is missing. `internal/desk/token.go` decides
+whether that needs the issuer's attention, and `internal/web/token.go` words it. Every call is a simulation: nothing is signed or sent.
 
 ## 4. The claim
 

@@ -17,7 +17,7 @@ Go 1.26 (`claim`, `internal/chain`, `internal/desk`, `internal/web`, `cmd/holder
 
 1. **Byte-identical to OpenZeppelin.** `claim` must match `build_claim_message`, `encode_claim_data_expiration`, the identifier format and `generate_claim_id`. A new or changed format needs a vector produced by OpenZeppelin's own code in `testdata/oz-vectors` first.
 2. **The chain is the source of truth.** A holder's status is read from the chain. The list may reuse a reading for up to a minute and says so; a holder's own page reads it every time; a load checks at most 50 holders, those waiting longest first; a failed reading is never kept; approving, renewing or cancelling drops the reading for that holder. `holders.json` remembers what we signed, never who is verified.
-3. **Never guess.** If the network does not answer, the status is "Could not check", never "Claim valid". A read that fails is an error, never "false". The screen checks claims only, so it never calls a holder "active": registration and freezing are the token's.
+3. **Never guess.** If the network does not answer, the status is "Could not check", never "Claim valid". A read that fails is an error, never "false". A claim alone never makes a holder "active": registration and freezing are the token's, and the screen reports them only when a token is set.
 4. **A claim is signed only after the issuer contract confirms it would accept it** (`Issue` asks `is_claim_valid` first). Nothing is stored otherwise.
 5. **No personal data** on chain, in a claim payload, in a link, in a log, or in `holders.json`. The reference field is for a number.
 6. **Secrets stay in the environment.** Keys and the password never go into logs, errors, links, files or flag-parse messages (flag errors never quote the value).
@@ -32,6 +32,7 @@ Go 1.26 (`claim`, `internal/chain`, `internal/desk`, `internal/web`, `cmd/holder
 15. **Pinned toolchains and actions.** Do not move `stellar-tokens` or `soroban-sdk` without running both testnet scripts.
 
 16. **The demo page holds only keys it made a moment ago.** It never opens a wallet, and never takes a key or a contract from a link or a form. It shows "refused" only for the token's own error 304.
+17. **The token's yes or no is the token's own.** `verify_identity` is asked; its rules are never rebuilt here.
 
 ## Where things live
 

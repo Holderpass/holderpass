@@ -209,7 +209,7 @@ func TestWhenTheChainCannotBeReadNobodyLooksFine(t *testing.T) {
 func TestIssueSignsWithTheCurrentNonce(t *testing.T) {
 	f := &fakeChain{nonce: 2, acceptAll: true}
 	d := newDesk(t, f, nil)
-	if err := d.Issue(context.Background(), alice, 1, "customer 118", 365); err != nil {
+	if err := d.Issue(context.Background(), alice, 1, "customer 118", "", 365); err != nil {
 		t.Fatal(err)
 	}
 	holders := d.holders()
@@ -238,7 +238,7 @@ func TestIssueSignsWithTheCurrentNonce(t *testing.T) {
 func TestIssueAgainIsARenewalOfTheSameHolder(t *testing.T) {
 	d := newDesk(t, &fakeChain{acceptAll: true}, nil)
 	for _, days := range []int{30, 365} {
-		if err := d.Issue(context.Background(), alice, 1, "customer 118", days); err != nil {
+		if err := d.Issue(context.Background(), alice, 1, "customer 118", "", days); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -264,7 +264,7 @@ func TestIssueRefuses(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			d := newDesk(t, tc.chain, nil)
-			if err := d.Issue(context.Background(), tc.identity, 1, "", tc.days); err == nil {
+			if err := d.Issue(context.Background(), tc.identity, 1, "", "", tc.days); err == nil {
 				t.Fatal("issued")
 			}
 			if len(d.holders()) != 0 {
@@ -276,7 +276,7 @@ func TestIssueRefuses(t *testing.T) {
 
 func TestHoldersSurviveARestart(t *testing.T) {
 	d := newDesk(t, &fakeChain{acceptAll: true}, nil)
-	if err := d.Issue(context.Background(), alice, 1, "customer 118", 365); err != nil {
+	if err := d.Issue(context.Background(), alice, 1, "customer 118", "", 365); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.Close(); err != nil {
@@ -294,7 +294,7 @@ func TestHoldersSurviveARestart(t *testing.T) {
 
 func TestWillNotOpenAnotherIssuersFile(t *testing.T) {
 	d := newDesk(t, &fakeChain{acceptAll: true}, nil)
-	if err := d.Issue(context.Background(), alice, 1, "", 365); err != nil {
+	if err := d.Issue(context.Background(), alice, 1, "", "", 365); err != nil {
 		t.Fatal(err)
 	}
 	// Closed first, so a refusal below comes from the issuer check and not
@@ -335,7 +335,7 @@ func TestASecondDeskOnTheSameFileIsRefused(t *testing.T) {
 	}
 
 	// The first desk still works after the refusal.
-	if err := d.Issue(context.Background(), alice, 1, "", 365); err != nil {
+	if err := d.Issue(context.Background(), alice, 1, "", "", 365); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -367,7 +367,7 @@ func TestDesksOnDifferentFilesDoNotBlockEachOther(t *testing.T) {
 func TestCancel(t *testing.T) {
 	f := &fakeChain{acceptAll: true}
 	d := newDesk(t, f, keypair.MustRandom())
-	if err := d.Issue(context.Background(), alice, 1, "", 365); err != nil {
+	if err := d.Issue(context.Background(), alice, 1, "", "", 365); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.Cancel(context.Background(), alice, 1); err != nil {
@@ -431,7 +431,7 @@ func TestAHoldersOwnPageIsAlwaysChecked(t *testing.T) {
 func TestCancellingShowsAtOnceInTheList(t *testing.T) {
 	f := &fakeChain{acceptAll: true}
 	d := newDesk(t, f, keypair.MustRandom())
-	if err := d.Issue(context.Background(), alice, 1, "", 365); err != nil {
+	if err := d.Issue(context.Background(), alice, 1, "", "", 365); err != nil {
 		t.Fatal(err)
 	}
 	if v := d.List(context.Background())[0]; v.Status != WaitingForHolder {
@@ -450,7 +450,7 @@ func TestCancellingShowsAtOnceInTheList(t *testing.T) {
 func TestACheckOverlappingACancellationIsNotKept(t *testing.T) {
 	f := &fakeChain{acceptAll: true}
 	d := newDesk(t, f, keypair.MustRandom())
-	if err := d.Issue(context.Background(), alice, 1, "", 365); err != nil {
+	if err := d.Issue(context.Background(), alice, 1, "", "", 365); err != nil {
 		t.Fatal(err)
 	}
 	once := sync.Once{}
@@ -573,7 +573,7 @@ func TestAJustApprovedHolderIsCheckedFirst(t *testing.T) {
 	d.List(context.Background())
 	clock = clock.Add(2 * CheckedFor)
 	changed := d.holders()[ChecksPerList-1].Identity
-	if err := d.Issue(context.Background(), changed, 1, "", 365); err != nil {
+	if err := d.Issue(context.Background(), changed, 1, "", "", 365); err != nil {
 		t.Fatal(err)
 	}
 	if notChecked(d.List(context.Background()))[changed] {
@@ -592,7 +592,7 @@ func TestCancelWithoutAKey(t *testing.T) {
 func TestACancelThatFailedIsNotRecorded(t *testing.T) {
 	f := &fakeChain{acceptAll: true, cancelErr: errors.New("failed on chain")}
 	d := newDesk(t, f, keypair.MustRandom())
-	if err := d.Issue(context.Background(), alice, 1, "", 365); err != nil {
+	if err := d.Issue(context.Background(), alice, 1, "", "", 365); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.Cancel(context.Background(), alice, 1); err == nil {

@@ -5,6 +5,7 @@
     <span class="name">{{.Name}}</span>
     <span class="badge {{.Kind}}">{{.Label}}</span>
     <span class="detail">{{.Detail}}</span>
+    {{with .Token}}{{if .Label}}<span class="detail token {{.Kind}}">{{.Label}}</span>{{end}}{{end}}
   </a></li>
   {{end}}
 </ul>
@@ -28,7 +29,7 @@
 {{end}}
 {{if .Fine}}
 <h2>Claim valid</h2>
-{{template "beyond-claim"}}
+{{if .CheckToken}}<p class="muted">What the token says is under each holder. Its own limit rules, such as a maximum per holder, are not checked.</p>{{else}}{{template "beyond-claim"}}{{end}}
 {{template "rows" .Fine}}
 {{end}}
 {{if .Cancelled}}
@@ -48,7 +49,11 @@
     <input name="reference" maxlength="120" placeholder="customer 118" autocomplete="off">
     <small>How you find them in your own records. Kept on this machine only. Use a number, not a name.</small>
   </label>
-  <div class="pair">
+  {{if .CheckToken}}<label><span>Wallet address <em>optional</em></span>
+    <input name="wallet" placeholder="G..." spellcheck="false" autocomplete="off">
+    <small>The wallet that will hold the token. With it, this screen says whether the token accepts them.</small>
+  </label>
+  {{end}}  <div class="pair">
     <label>Claim topic
       <input name="topic" type="number" min="0" value="1" required>
     </label>

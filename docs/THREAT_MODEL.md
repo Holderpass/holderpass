@@ -12,7 +12,7 @@ independent review.
 | The **cancel key** | can stop one holder; lower value, but it can cut people off |
 | The **owner key** | can allow keys, name the canceller and restore holders; lives off the server |
 | The **screen password** | lets someone approve and cancel through the screen |
-| **`holders.json`** | who was approved and when; contains the holder's identity address and the reference the issuer typed |
+| **`holders.json`** | who was approved and when; contains the holder's identity address, and the reference and wallet address the issuer typed |
 | The **investor's wallet** | must only ever sign the one call the page promises |
 | **Whether a holder is verified** | the token's rule; must match what the issuer decided |
 

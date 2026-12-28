@@ -1,12 +1,18 @@
 {{define "main"}}
 <p class="back"><a href="/">All holders</a></p>
+{{with .Error}}<p class="error">{{.}}</p>{{end}}
 {{with .Holder}}
 <h1>{{.Name}} <span class="badge {{.Kind}}">{{.Label}}</span></h1>
 <p class="lead">{{.Detail}}</p>
-{{if eq .Kind "ok"}}{{template "beyond-claim"}}{{end}}
+{{if and (eq .Kind "ok") (not $.CheckToken)}}{{template "beyond-claim"}}{{end}}
+{{with .Token}}{{if .Label}}
+<p><span class="badge {{.Kind}}">{{.Label}}</span></p>
+<p class="muted">{{.Note}}</p>
+{{end}}{{end}}
 <dl>
   <dt>Identity contract</dt><dd><code>{{.Identity}}</code></dd>
   <dt>Claim topic</dt><dd>{{.Topic}}</dd>
+  {{with .Wallet}}<dt>Wallet</dt><dd><code>{{.}}</code></dd>{{end}}
 </dl>
 {{end}}
 {{with .Link}}
@@ -32,6 +38,16 @@
   <button>Sign claim</button>
 </form>
 {{end}}
+{{end}}
+{{if .CheckToken}}
+<h2>{{if .Holder.Wallet}}Change the wallet{{else}}Add their wallet{{end}}</h2>
+<form method="post" action="{{.Holder.URL}}/wallet" class="card">
+  <label>Wallet address
+    <input name="wallet" value="{{.Holder.Wallet}}" placeholder="G..." spellcheck="false" autocomplete="off">
+    <small>The wallet that will hold the token. Saving signs and sends nothing.</small>
+  </label>
+  <button>Save wallet</button>
+</form>
 {{end}}
 {{if .CanCancel}}
 <h2>Stop this holder</h2>

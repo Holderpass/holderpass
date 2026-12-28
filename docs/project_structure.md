@@ -25,10 +25,13 @@ holderpass/
     *_test.go
 
   internal/chain/                 talks to Stellar RPC: reads the issuer and identity contracts, sends cancellations
+    token.go                      asks a token whether it would accept a wallet, and why not
     testnet_test.go               reads a real holder the way the screen does; built only with -tags testnet, run by check-cancel-on-a-real-token.sh
   internal/desk/                  the issuer's work: who is approved, who needs chasing; keeps holders.json
-                                  (lock*.go: one process per file, with the code for each operating system)
+                                  (lock*.go: one process per file, with the code for each operating system;
+                                  token.go: the wallet, and whether the token's answer needs a look)
   internal/web/                   the issuer's screen: server-rendered pages, login, security headers
+    token.go                      how the token's answer is worded
     pages/*.html  pages/style.css the pages (embedded into the binary)
 
   contracts/issuer/               the issuer contract: OpenZeppelin's claim checks plus cancel and restore

@@ -71,7 +71,7 @@ wallets, KYC provider integrations, team accounts, any paid service.
 3. The issuer sends the holder the link it gives. The link carries the signed claim after the `#`, which browsers do not send to the web server hosting the page.
 4. The holder opens the page, which looks the claim up on chain and says where it stands (ready, already added, newer one added, expired, cancelled, invalid).
 5. The holder presses the button. The page builds exactly one `add_claim` call, checks that the transaction and its permissions are that call and nothing else, and only then opens the wallet.
-6. If the wallet is also registered with the token and not frozen, it can now receive and send. The issuer's screen shows **Claim valid**.
+6. If the wallet is also registered with the token and not frozen, it can now receive and send. The issuer's screen shows **Claim valid**, and with a token set it says whether the token would accept the wallet.
 7. Thirty days before expiry the screen shows **Renew**. The issuer signs a renewal and sends a new link.
 8. If the holder fails a check, the issuer presses **Cancel**. Every claim of theirs from this issuer stops verifying immediately.
 
@@ -91,6 +91,7 @@ Status: **Built** (code, tests and a testnet run), **Partial**, **Not built**.
 | FR-8 | The page refuses anything that is not exactly one `add_claim` call | Built (tests for each refusal) |
 | FR-18 | A demo anyone can run in a browser with no wallet, on a test token made for that visit | Built (`demo.html`, run in a browser against testnet) |
 | FR-9 | Status never guesses when the network does not answer | Built |
+| FR-19 | With a token set, the screen says whether the token would accept each holder's wallet and why not | Built, checked against OpenZeppelin's token on testnet; not in a release yet |
 | FR-10 | Tagged releases with binaries for five systems and the compiled contract | Built (v0.1.2) |
 | FR-11 | Check against BootNode's issuer as well as OpenZeppelin's | **Not built** |
 | FR-12 | More wallets, phones | **Not built** |

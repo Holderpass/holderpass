@@ -25,7 +25,8 @@ import (
 type Desk interface {
 	List(ctx context.Context) []desk.View
 	Get(ctx context.Context, identity string, topic uint32) (desk.View, bool)
-	Issue(ctx context.Context, identity string, topic uint32, reference string, days int) error
+	Issue(ctx context.Context, identity string, topic uint32, reference, wallet string, days int) error
+	SetWallet(identity string, topic uint32, wallet string) error
 	Cancel(ctx context.Context, identity string, topic uint32) error
 }
 
@@ -39,6 +40,10 @@ type Config struct {
 	// InvestorPage is the address of the page where holders add their claim
 	// with a browser wallet. Empty means only the command is shown.
 	InvestorPage string
+	// Registry is the token's identity registry. It is empty if no token is
+	// set, and then the screen asks for no wallets and says nothing about
+	// one.
+	Registry string
 	// BehindTLSProxy says the screen is reached through a proxy that does
 	// TLS, so the session cookie is marked Secure even though requests
 	// arrive here as plain HTTP. It is a setting, not read from request
@@ -98,6 +103,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.Handle("GET /{$}", s.private(s.home))
 	mux.Handle("POST /holders", s.private(s.approve))
 	mux.Handle("GET /holders/{identity}/{topic}", s.private(s.holder))
+	mux.Handle("POST /holders/{identity}/{topic}/wallet", s.private(s.setWallet))
 	mux.Handle("GET /holders/{identity}/{topic}/cancel", s.private(s.confirmCancel))
 	mux.Handle("POST /holders/{identity}/{topic}/cancel", s.private(s.cancel))
 
@@ -209,9 +215,13 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) renderHome(w http.ResponseWriter, r *http.Request, code int, problem string) {
-	p := page{SignedIn: true, Error: problem, Network: s.cfg.Network}
+	p := page{SignedIn: true, Error: problem, Network: s.cfg.Network, CheckToken: s.cfg.Registry != ""}
 	for _, v := range s.cfg.Desk.List(r.Context()) {
 		row := s.row(v)
+		if v.TokenNeedsLook() { // whatever their claim says
+			p.Attention = append(p.Attention, row)
+			continue
+		}
 		switch v.Status {
 		case desk.Active:
 			p.Fine = append(p.Fine, row)
@@ -239,7 +249,8 @@ func (s *server) approve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reference := strings.TrimSpace(r.PostFormValue("reference"))
-	if err := s.cfg.Desk.Issue(r.Context(), identity, uint32(topic), reference, days); err != nil {
+	wallet := strings.TrimSpace(r.PostFormValue("wallet"))
+	if err := s.cfg.Desk.Issue(r.Context(), identity, uint32(topic), reference, wallet, days); err != nil {
 		s.renderHome(w, r, http.StatusUnprocessableEntity, "Nothing was signed: "+err.Error())
 		return
 	}
@@ -252,8 +263,27 @@ func (s *server) holder(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	s.renderHolder(w, http.StatusOK, v, "")
+}
+
+func (s *server) setWallet(w http.ResponseWriter, r *http.Request) {
+	v, ok := s.find(w, r)
+	if !ok {
+		return
+	}
+	wallet := strings.TrimSpace(r.PostFormValue("wallet"))
+	if err := s.cfg.Desk.SetWallet(v.Identity, v.Topic, wallet); err != nil {
+		s.renderHolder(w, http.StatusUnprocessableEntity, v, "The wallet was not saved: "+err.Error())
+		return
+	}
+	http.Redirect(w, r, holderURL(v.Identity, v.Topic), http.StatusSeeOther)
+}
+
+func (s *server) renderHolder(w http.ResponseWriter, code int, v desk.View, problem string) {
 	row := s.row(v)
-	p := page{SignedIn: true, Network: s.cfg.Network, Holder: &row, CanCancel: s.cfg.CanCancel && v.Status != desk.Cancelled}
+	p := page{SignedIn: true, Network: s.cfg.Network, Holder: &row, Error: problem,
+		CheckToken: s.cfg.Registry != "",
+		CanCancel:  s.cfg.CanCancel && v.Status != desk.Cancelled}
 	if v.Stamp != nil && (v.Status == desk.WaitingForHolder || v.Status == desk.RenewalWaiting) {
 		p.Link = s.investorLink(v)
 		p.Command = fmt.Sprintf(`stellar contract invoke \
@@ -269,7 +299,7 @@ func (s *server) holder(w http.ResponseWriter, r *http.Request) {
   --uri https://github.com/Holderpass/holderpass`,
 			s.cfg.Network, v.Identity, v.Topic, s.cfg.Issuer, v.Stamp.Signature, v.Stamp.Data)
 	}
-	s.render(w, http.StatusOK, "holder", p)
+	s.render(w, code, "holder", p)
 }
 
 // investorLink carries the signed claim to the investor page. It goes in the
@@ -336,12 +366,15 @@ type page struct {
 	Holder               *row
 	Command, Link        string
 	CanCancel            bool
+	CheckToken           bool // a token is set
 }
 
 type row struct {
 	URL, Name, Identity string
 	Topic               uint32
 	Label, Kind, Detail string
+	Wallet              string
+	Token               tokenAnswer // empty if no token is set or it was not asked
 	History             []string
 }
 
@@ -350,7 +383,8 @@ func holderURL(identity string, topic uint32) string {
 }
 
 func (s *server) row(v desk.View) row {
-	r := row{URL: holderURL(v.Identity, v.Topic), Name: v.Reference, Identity: v.Identity, Topic: v.Topic}
+	r := row{URL: holderURL(v.Identity, v.Topic), Name: v.Reference, Identity: v.Identity, Topic: v.Topic,
+		Wallet: v.Wallet, Token: describeToken(v)}
 	if r.Name == "" {
 		r.Name = short(v.Identity)
 	}

@@ -41,8 +41,9 @@ const (
 	// tells the issuer "up to a minute old"; change it with this.
 	CheckedFor = time.Minute
 	// ChecksPerList is the most holders one load of the list checks. Each
-	// check is up to five calls to the RPC server, and public servers limit
-	// how many they answer. A load takes the holders that have waited longest
+	// check is up to five calls to the RPC server, about twice that with a
+	// token set and more for a holder the token refuses, and public servers
+	// limit how many they answer. A load takes the holders that have waited longest
 	// for a check, so loading again reaches the others.
 	ChecksPerList = 50
 
@@ -66,6 +67,7 @@ type Config struct {
 	Signer     *keypair.Full // signs claims
 	Canceller  *keypair.Full // sends cancellations; nil disables them
 	Chain      Chain
+	Token      TokenReader // the token holders should be able to receive; nil if none is set
 	Now        func() time.Time
 }
 
@@ -87,6 +89,7 @@ type Holder struct {
 	Identity  string // their identity contract
 	Topic     uint32
 	Reference string // the issuer's own note for finding them; never goes on chain
+	Wallet    string `json:",omitempty"` // the wallet they use with the token, if given
 	Stamp     *Stamp `json:",omitempty"` // the last claim signed for them here
 	History   []Event
 }
@@ -122,6 +125,9 @@ type View struct {
 	Status Status
 	// ValidUntil is when the valid claim on chain expires. Zero if none is.
 	ValidUntil time.Time
+	// Token is what the token says about their wallet. Nil if no token is
+	// set, or their claim could not be checked.
+	Token *TokenView
 	// Problem says why the status is Unknown.
 	Problem string
 }
@@ -291,7 +297,7 @@ func (d *Desk) recent(h Holder) (View, bool) {
 }
 
 // checkAndKeep checks h against the chain and keeps the result for the list,
-// unless the check failed. It is kept with the holder's gen from before the
+// unless any part of the check failed. It is kept with the holder's gen from before the
 // check, so recent ignores it if h was changed here while it ran.
 func (d *Desk) checkAndKeep(ctx context.Context, h Holder) View {
 	k := holderKey{h.Identity, h.Topic}
@@ -302,7 +308,7 @@ func (d *Desk) checkAndKeep(ctx context.Context, h Holder) View {
 
 	v := d.check(ctx, h)
 
-	if v.Status != Unknown {
+	if v.Status != Unknown && (v.Token == nil || v.Token.Problem == "") {
 		d.mu.Lock()
 		d.checked[k] = checkedView{view: v, at: d.cfg.Now(), gen: gen}
 		d.mu.Unlock()
@@ -321,7 +327,17 @@ func (d *Desk) forget(identity string, topic uint32) {
 	delete(d.tried, k) // check them first: something just changed
 }
 
+// check is where a holder's claim stands and, if a token is set, what the
+// token says about their wallet.
 func (d *Desk) check(ctx context.Context, h Holder) View {
+	v := d.claimStatus(ctx, h)
+	if d.cfg.Token != nil && v.Status != Unknown {
+		v.Token = d.askToken(ctx, h)
+	}
+	return v
+}
+
+func (d *Desk) claimStatus(ctx context.Context, h Holder) View {
 	unknown := func(err error) View { return View{Holder: h, Status: Unknown, Problem: err.Error()} }
 
 	cancelled, err := d.cfg.Chain.IsCancelled(ctx, h.Identity, h.Topic)
@@ -403,9 +419,10 @@ func renewWindow(data claim.Data) time.Duration {
 }
 
 // Issue signs a claim for the holder, valid for days from now, and records it.
-// It is also how a holder is renewed. Nothing is recorded unless the issuer
+// It is also how a holder is renewed. reference and wallet replace what is
+// recorded only if they are not empty. Nothing is recorded unless the issuer
 // contract confirms it would accept the claim.
-func (d *Desk) Issue(ctx context.Context, identity string, topic uint32, reference string, days int) error {
+func (d *Desk) Issue(ctx context.Context, identity string, topic uint32, reference, wallet string, days int) error {
 	if !strkey.IsValidContractAddress(identity) {
 		return errors.New("that is not an identity contract address: it should start with C and be 56 characters (a G address is a wallet)")
 	}
@@ -414,6 +431,9 @@ func (d *Desk) Issue(ctx context.Context, identity string, topic uint32, referen
 	}
 	if len(reference) > maxReferenceLen {
 		return fmt.Errorf("reference must be %d characters or fewer", maxReferenceLen)
+	}
+	if !validWallet(wallet) {
+		return ErrBadWallet
 	}
 
 	d.write.Lock()
@@ -461,6 +481,9 @@ func (d *Desk) Issue(ctx context.Context, identity string, topic uint32, referen
 	return d.update(identity, topic, func(h *Holder) {
 		if reference != "" {
 			h.Reference = reference
+		}
+		if wallet != "" {
+			h.Wallet = wallet
 		}
 		h.Stamp = &Stamp{Signature: signature, Data: data}
 		h.History = append(h.History, Event{At: now, What: "signed"})

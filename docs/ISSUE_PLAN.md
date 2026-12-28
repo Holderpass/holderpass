@@ -42,8 +42,7 @@ The maintainer writes or reviews the test first.
 
 | Task | Done when | Roadmap | Size |
 |---|---|---|---|
-| **Status that matches the token** | given the token's identity registry, the screen says when a wallet is not registered, is registered to another identity, is missing another required claim, or is frozen; a testnet script proves each against the token | 1.15 | L |
-| **Show what a new holder still needs** (after the one above) | the holder's page shows the filled-in commands for whatever is missing; the admin's keys never enter Holderpass | 4.11 | M |
+| **Show what a new holder still needs** | the holder's page shows the filled-in commands for whatever is missing; the admin's keys never enter Holderpass | 4.11 | M |
 | **Cancel a holder who is not on the list** | identity and topic can be typed in, confirmed and cancelled, and it is recorded; same permission checks as today | 4.9 | M |
 | **Rotate the signing key** | a guide and a command; a testnet run shows whether old claims stay valid until replaced | 4.4 | M |
 | **Decide how a fixed issuer contract replaces a live one** (maintainer only) | a written decision with the cost of each way, and a contract test if code changes | 4.12 | M |

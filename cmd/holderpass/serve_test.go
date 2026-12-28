@@ -28,6 +28,11 @@ func TestServeSettings(t *testing.T) {
 		t.Fatalf("-behind-tls-proxy: %+v, %v", s, err)
 	}
 
+	s, err = readServeSettings([]string{"-network", "testnet", "-issuer", issuer, "-token", issuer, "-identity-registry", issuer}, env(good))
+	if err != nil || s.token != issuer || s.registry != issuer {
+		t.Fatalf("-token and -identity-registry: %+v, %v", s, err)
+	}
+
 	for _, page := range []string{"https://kyc.example.com/", "http://localhost:8788/"} {
 		s, err := readServeSettings([]string{"-network", "testnet", "-issuer", issuer, "-investor-page", page}, env(good))
 		if err != nil || s.investorPage != page {
@@ -70,6 +75,10 @@ func TestServeRefuses(t *testing.T) {
 		"bad canceller key":       {ok, env(seed, "SNOTAKEY", password)},
 		"no password":             {ok, env(seed, "", "")},
 		"stray argument":          {append(append([]string{}, ok...), seed), env(seed, "", password)},
+		"token without registry":  {append(append([]string{}, ok...), "-token", issuer), env(seed, "", password)},
+		"registry without token":  {append(append([]string{}, ok...), "-identity-registry", issuer), env(seed, "", password)},
+		"token is a wallet":       {append(append([]string{}, ok...), "-token", identity, "-identity-registry", issuer), env(seed, "", password)},
+		"secret pasted as token":  {append(append([]string{}, ok...), "-token", seed, "-identity-registry", issuer), env(seed, "", password)},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

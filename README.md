@@ -99,7 +99,7 @@ export HOLDERPASS_ADMIN_PASSWORD="16 characters or more"
 holderpass serve -network testnet -issuer <issuer>
 ```
 
-Open http://127.0.0.1:8787.
+Open http://127.0.0.1:8787. To see what your token says about each holder too, [give it the token](#what-the-token-says).
 
 ### What it does
 
@@ -116,14 +116,32 @@ Approving a holder signs their claim. On OpenZeppelin's identity contract only t
 | Could not check | The network didn't answer. It never guesses that somebody is fine. |
 | Not checked yet | One load of the list checks at most 50 holders, those waiting longest first. Reload to check more. |
 
-**A valid claim is not the whole check.** The token also needs the holder's wallet registered with it and not frozen, and it may require claims on other topics. Holderpass does not check those.
+### What the token says
+
+A valid claim is not the whole check: the token also needs the holder's wallet registered with it and not frozen, and it may require claims on other topics. Give `serve` the token and its identity registry, type in each holder's wallet, and the screen says whether the token would accept them.
+
+```sh
+holderpass serve -network testnet -issuer <issuer> -token <token> -identity-registry <identity registry>
+```
+
+| The screen says | Meaning |
+| --- | --- |
+| Token: checks pass | The wallet is registered to this identity, the token is not paused, the wallet is not frozen and the token's verifier accepts it. |
+| Token: will refuse (...) | The token is paused, the wallet is frozen or not registered, or there is no valid claim for a topic the token requires. |
+| Token: reads another identity | The registry ties this wallet to a different identity contract. |
+| Token: still accepts them | You cancelled them, but the token lets them in anyway. |
+| Token: not checked, or could not check | Nothing is claimed either way. |
+
+The yes or no is the token's own: its verifier is asked `verify_identity`, the call the token makes during a transfer. **Rules the token's compliance contract applies to a transfer, such as a maximum per holder, are not checked.**
+
+This part is newer than the latest release: until the next one, get it with `go install github.com/holderpass/holderpass/cmd/holderpass@main`.
 
 ### What running it means
 
 - **It holds your signing key.** Whoever controls the machine can approve holders for your token. Treat it like the key.
 - **The cancelling key is deliberately weak.** If it leaks, someone can lock your holders out until you restore them, but can't approve anybody. Don't use the owner key here.
 - **It listens on 127.0.0.1 and speaks plain HTTP**, with one shared password. For a team, put it behind a VPN or a proxy that does TLS and proper sign-in, and start it with `-behind-tls-proxy` so the browser only sends the session cookie over HTTPS.
-- **What it stores:** one file, `holders.json`, with identity contract addresses, the reference you typed, signed claims and dates. No keys. Back it up. Only one copy of Holderpass can use it at a time: a second one refuses to start. It leaves an empty `holders.json.lock` beside it, which is safe to ignore.
+- **What it stores:** one file, `holders.json`, with identity contract addresses, the reference and wallet address you typed, signed claims and dates. No keys. Back it up. Only one copy of Holderpass can use it at a time: a second one refuses to start. It leaves an empty `holders.json.lock` beside it, which is safe to ignore.
 
 ## The investor's page
 

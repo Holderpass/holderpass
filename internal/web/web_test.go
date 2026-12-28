@@ -31,6 +31,16 @@ type fakeDesk struct {
 	issued    []string
 	issueErr  error
 	cancelled []string
+	wallets   []string
+	walletErr error
+}
+
+func (f *fakeDesk) SetWallet(identity string, topic uint32, wallet string) error {
+	if f.walletErr != nil {
+		return f.walletErr
+	}
+	f.wallets = append(f.wallets, wallet)
+	return nil
 }
 
 func (f *fakeDesk) List(context.Context) []desk.View { return f.views }
@@ -42,11 +52,14 @@ func (f *fakeDesk) Get(_ context.Context, identity string, topic uint32) (desk.V
 	}
 	return desk.View{}, false
 }
-func (f *fakeDesk) Issue(_ context.Context, identity string, topic uint32, reference string, days int) error {
+func (f *fakeDesk) Issue(_ context.Context, identity string, topic uint32, reference, wallet string, days int) error {
 	if f.issueErr != nil {
 		return f.issueErr
 	}
 	f.issued = append(f.issued, strings.Join([]string{identity, reference}, "|"))
+	if wallet != "" {
+		f.wallets = append(f.wallets, wallet)
+	}
 	return nil
 }
 func (f *fakeDesk) Cancel(_ context.Context, identity string, topic uint32) error {

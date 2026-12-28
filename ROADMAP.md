@@ -11,10 +11,10 @@ The rest of the documentation: [`PRD`](docs/PRD.md), [`ARCHITECTURE`](docs/ARCHI
 [`ESSENTIALS`](docs/ARCHITECTURE_ESSENTIALS.md), [`structure`](docs/project_structure.md),
 [`LIMITATIONS`](docs/LIMITATIONS.md), [`THREAT_MODEL`](docs/THREAT_MODEL.md).
 
-## Where it stands (26 December 2026)
+## Where it stands (28 December 2026)
 
 Built, tested, and run on testnet: signing in OpenZeppelin's exact format, the issuer contract with
-cancel and restore, the issuer's screen, the investor page, tagged releases, and Phase 1 except 1.15.
+cancel and restore, the issuer's screen, the investor page, tagged releases, and Phase 1 except 1.16.
 Not built: the rest of the phases below. Testnet only, unaudited, no outside user yet.
 
 ## Phase 0: the project is easy to enter
@@ -49,7 +49,7 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [x] 1.12 Release the fee limit: v0.1.0's binary still has 5 XLM, so it would refuse to cancel if fees rose again (S, 2026-12-24: released in v0.1.1)
 - [x] 1.13 With more than 50 holders, the list never reached the later ones unless it was reloaded within a minute, because the first 50 used up every load. Check those waiting longest first, and list the unchecked apart (S, 2026-12-26: released in v0.1.2)
 - [x] 1.14 The screen called a holder "Active" after checking only their claim. Say "Claim valid" and what is not checked (S, 2026-12-26: released in v0.1.2)
-- [ ] 1.15 Match what the token does: given its identity registry, say when a wallet is not registered, is frozen, or is missing a claim on another topic (L). Started 2026-12-28: `internal/chain` asks the token
+- [x] 1.15 Match what the token does: given its identity registry, say when a wallet is not registered, is frozen, or is missing a claim on another topic (L, 2026-12-28: `serve -token -identity-registry` and a wallet per holder; the yes or no is the token verifier's own `verify_identity`, compared with OpenZeppelin's token on testnet. The compliance contract's transfer rules are not checked. Not in a release yet)
 - [ ] 1.16 The web server limits only how long request headers may take. Limit the whole request too (S)
 
 ## Phase 2: it keeps working when OpenZeppelin moves

@@ -18,9 +18,11 @@ import (
 	"github.com/stellar/go-stellar-sdk/strkey"
 )
 
-const serveUsage = `usage: holderpass serve -network testnet -issuer C... [-rpc URL] [-data holders.json] [-listen 127.0.0.1:8787] [-investor-page URL] [-behind-tls-proxy]
+const serveUsage = `usage: holderpass serve -network testnet -issuer C... [-token C... -identity-registry C...] [-rpc URL] [-data holders.json] [-listen 127.0.0.1:8787] [-investor-page URL] [-behind-tls-proxy]
 
-Runs the issuer's screen. -behind-tls-proxy marks the session cookie Secure when
+Runs the issuer's screen. With -token and -identity-registry (the addresses of the
+token and of the registry it looks holders up in), the screen also says whether the token would accept each
+holder's wallet. -behind-tls-proxy marks the session cookie Secure when
 HTTPS ends at a proxy in front of it. Keys and the password are read from the environment:
   HOLDERPASS_SIGNING_KEY     signs claims (S... secret key, allowed on the issuer contract)
   HOLDERPASS_ADMIN_PASSWORD  the password for the screen, 16 characters or more
@@ -28,6 +30,7 @@ HTTPS ends at a proxy in front of it. Keys and the password are read from the en
 
 type serveSettings struct {
 	network, passphrase, issuer string
+	token, registry             string // both set, or neither
 	rpc, data, listen           string
 	signer, canceller           *keypair.Full
 	password                    string
@@ -56,6 +59,8 @@ func readServeSettings(args []string, getenv func(string) string) (*serveSetting
 	fs.SetOutput(io.Discard)
 	fs.StringVar(&s.network, "network", "", "")
 	fs.StringVar(&s.issuer, "issuer", "", "")
+	fs.StringVar(&s.token, "token", "", "")
+	fs.StringVar(&s.registry, "identity-registry", "", "")
 	fs.StringVar(&s.rpc, "rpc", "", "")
 	fs.StringVar(&s.data, "data", "holders.json", "")
 	fs.StringVar(&s.listen, "listen", "127.0.0.1:8787", "")
@@ -87,6 +92,11 @@ func readServeSettings(args []string, getenv func(string) string) (*serveSetting
 	if !strkey.IsValidContractAddress(s.issuer) {
 		return nil, errors.New("-issuer must be the address of your issuer contract (C...)")
 	}
+	if s.token != "" || s.registry != "" {
+		if !strkey.IsValidContractAddress(s.token) || !strkey.IsValidContractAddress(s.registry) {
+			return nil, errors.New("-token and -identity-registry go together: the address of the token (C...) and of its identity registry (C...)")
+		}
+	}
 
 	var err error
 	if s.signer, err = keypair.ParseFull(getenv("HOLDERPASS_SIGNING_KEY")); err != nil {
@@ -112,16 +122,22 @@ func serve(args []string, getenv func(string) string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	d, err := desk.Open(desk.Config{
+	config := desk.Config{
 		Path: s.data, Passphrase: s.passphrase, Issuer: s.issuer,
 		Signer: s.signer, Canceller: s.canceller, Chain: client,
-	})
+	}
+	if s.token != "" {
+		if config.Token, err = client.Token(s.token, s.registry); err != nil {
+			return err
+		}
+	}
+	d, err := desk.Open(config)
 	if err != nil {
 		return err
 	}
 	handler, err := web.New(web.Config{
 		Desk: d, Token: s.password, Issuer: s.issuer, Network: s.network, CanCancel: s.canceller != nil,
-		InvestorPage: s.investorPage, BehindTLSProxy: s.behindTLSProxy,
+		InvestorPage: s.investorPage, BehindTLSProxy: s.behindTLSProxy, Registry: s.registry,
 	})
 	if err != nil {
 		return err
