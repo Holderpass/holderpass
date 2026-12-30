@@ -101,7 +101,7 @@ export HOLDERPASS_ADMIN_PASSWORD="16 characters or more"
 holderpass serve -network testnet -issuer <issuer>
 ```
 
-Open http://127.0.0.1:8787. To see what your token says about each holder too, [give it the token](#what-the-token-says).
+Open http://127.0.0.1:8787. To see what your token says about each holder too, [give it the token](#what-the-token-says) (this needs a newer build than the latest release).
 
 ### What it does
 
