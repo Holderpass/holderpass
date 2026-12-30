@@ -34,6 +34,18 @@ const answers = (sim) => testnet({
   simulateTransaction: async () => sim,
 });
 
+test("the demo offers well over the lowest fee, so a busy testnet does not leave it waiting", async () => {
+  const offered = [];
+  const chain = testnet({
+    getAccount: async (address) => new S.Account(address, "1"),
+    prepareTransaction: async (tx) => (offered.push(tx.fee), tx),
+    sendTransaction: async () => ({ status: "PENDING", hash: "00" }),
+    pollTransaction: async () => ({ status: "SUCCESS" }),
+  });
+  await chain.call(S.Keypair.random(), contract, "mint", []);
+  assert.deepEqual(offered, ["10000"]);
+});
+
 test("a refusal is the contract's error number", async () => {
   const chain = answers({ error: "HostError: Error(Contract, #304)\n\nEvent log ..." });
   assert.equal(await chain.refusal(S.Keypair.random(), contract, "mint", []), 304);

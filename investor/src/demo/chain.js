@@ -5,6 +5,9 @@ import * as S from "@stellar/stellar-sdk";
 export const RPC = "https://soroban-testnet.stellar.org";
 const FRIENDBOT = "https://friendbot.stellar.org";
 const PASSPHRASE = S.Networks.TESTNET;
+// The lowest fee there is, 100 stroops, can be left waiting on a busy testnet until it times out. This is what is
+// offered to be taken in, before the cost of running the call. Testnet XLM is free.
+const INCLUSION_FEE = "10000";
 
 export function testnet(server, fetch = globalThis.fetch, pause = (ms) => new Promise((r) => setTimeout(r, ms))) {
   // For questions only: public testnet drops a request now and then. Sending is
@@ -21,7 +24,7 @@ export function testnet(server, fetch = globalThis.fetch, pause = (ms) => new Pr
   }
 
   const build = (account, operation) =>
-    new S.TransactionBuilder(account, { fee: S.BASE_FEE, networkPassphrase: PASSPHRASE })
+    new S.TransactionBuilder(account, { fee: INCLUSION_FEE, networkPassphrase: PASSPHRASE })
       .addOperation(operation)
       .setTimeout(120)
       .build();

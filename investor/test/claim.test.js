@@ -99,6 +99,12 @@ test("adds the claim when the transaction is exactly that", async () => {
   assert.match(done, /^[0-9a-f]{64}$/);
 });
 
+test("offers well over the lowest fee, so a busy testnet does not leave it waiting", async () => {
+  const net = network({ auth: honest() });
+  await addClaim(net, claim, wallet());
+  assert.equal(net.sent[0].fee, "110000"); // 10000 to be taken in, on top of the quoted 100000
+});
+
 // Testnet's storage fees rose about two hundred times in December 2026. A first add_claim was
 // quoted 27.9 XLM, and up to 48 XLM was charged.
 test("opens the wallet for an honest claim at testnet's high fees", async () => {

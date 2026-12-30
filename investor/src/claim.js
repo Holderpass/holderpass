@@ -64,10 +64,14 @@ export function callFor(claim) {
   };
 }
 
+// The lowest fee there is, 100 stroops, can be left waiting on a busy testnet until it times out. This is what is
+// offered to be taken in, before the cost of running the call. Testnet XLM is free.
+const INCLUSION_FEE = "10000";
+
 const u32 = (n) => S.nativeToScVal(n, { type: "u32" });
 
 function transaction(account, contract, fn, args) {
-  return new S.TransactionBuilder(account, { fee: S.BASE_FEE, networkPassphrase: TESTNET })
+  return new S.TransactionBuilder(account, { fee: INCLUSION_FEE, networkPassphrase: TESTNET })
     .addOperation(new S.Contract(contract).call(fn, ...args))
     .setTimeout(300)
     .build();
