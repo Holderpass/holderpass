@@ -22,10 +22,12 @@ holderpass/
   cmd/holderpass/                 the `holderpass` command
     main.go                       `sign` and `version`
     serve.go                      `serve`: reads settings and starts the issuer's screen
+    startup.go                    what `serve` checks against the network before anybody needs it
     *_test.go
 
   internal/chain/                 talks to Stellar RPC: reads the issuer and identity contracts, sends cancellations
     token.go                      asks a token whether it would accept a wallet, and why not
+    setup.go                      the network, the issuer contract's owner and canceller, for the checks at startup
     testnet_test.go               reads and cancels a real holder the way the screen does; built only with -tags testnet, run by check-cancel-on-a-real-token.sh
   internal/desk/                  the issuer's work: who is approved, who needs chasing; keeps holders.json
                                   (lock*.go: one process per file, with the code for each operating system;

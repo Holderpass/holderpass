@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -122,6 +123,12 @@ func serve(args []string, getenv func(string) string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	ctx, stop := context.WithTimeout(context.Background(), setupTimeout)
+	defer stop()
+	warnings, err := checkSetup(ctx, client, s.passphrase, s.issuer, s.canceller)
+	if err != nil {
+		return err
+	}
 	config := desk.Config{
 		Path: s.data, Passphrase: s.passphrase, Issuer: s.issuer,
 		Signer: s.signer, Canceller: s.canceller, Chain: client,
@@ -153,6 +160,9 @@ func serve(args []string, getenv func(string) string, out io.Writer) error {
 	}
 	if s.canceller == nil {
 		fmt.Fprintln(out, "Cancelling is off: HOLDERPASS_CANCELLER_KEY is not set.")
+	}
+	for _, warning := range warnings {
+		fmt.Fprintln(out, "Warning:", warning)
 	}
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	return server.Serve(listener)

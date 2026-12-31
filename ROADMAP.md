@@ -123,6 +123,7 @@ Open the screen: https://kyc.example.com
 - [x] 4.11 After 1.15: show the commands for whatever a new holder is still missing (M, 2026-12-28: the holder's page shows the filled-in command to register the wallet or to make the token accept the issuer contract, both run on testnet by `scripts/check-what-the-screen-says.sh`. A claim that must come from somebody else's issuer has no command)
 - [ ] 4.12 Decide how a fixed issuer contract would replace a live one (M)
 - [x] 4.13 A failed approval redrew the form empty, and a failed renewal from a holder's page landed on the home page. Give back what was typed, and stay on the holder (S, 2026-12-31)
+- [x] 4.14 `serve` started without complaint with a cancel key the contract would refuse, or an issuer contract testnet had wiped, so the first sign was a Cancel that did not work. Check both as it starts and warn, and refuse an RPC server on another network (S, 2026-12-31)
 
 ## Phase 5: proof anyone can repeat
 
@@ -177,6 +178,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-31 | `serve` checks its settings against the network as it starts: 4.14 found and done |
 | 2026-12-31 | A failed approval keeps what was typed: 4.13 found and done |
 | 2026-12-31 | An unconfirmed cancellation is kept in the holder's history: 1.21 found and done |
 | 2026-12-31 | The screen's Cancel holds on through a busy network, and is proven on testnet: 1.20 found and done |

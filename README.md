@@ -103,6 +103,8 @@ holderpass serve -network testnet -issuer <issuer>
 
 Open http://127.0.0.1:8787. To see what your token says about each holder too, [give it the token](#what-the-token-says) (this needs a newer build than the latest release).
 
+When built from the current source, it also checks your settings as it starts, and warns if there is no contract at the issuer address or if Cancel would not work with your cancel key, so that you do not learn it when you need to stop somebody. It does not check that the signing key is allowed: approving says so.
+
 ### What it does
 
 Approving a holder signs their claim. On OpenZeppelin's identity contract only the holder can add a claim, so you then send them the link it gives you to [the investor's page](#the-investors-page) (or a stellar-cli command, if they prefer). From then on the screen reads the chain and tells you where each holder stands:

@@ -86,6 +86,8 @@ func (f *fakeRPC) serve(w http.ResponseWriter, r *http.Request) {
 			}),
 			"lastModifiedLedgerSeq": 9,
 		}}}
+	case "getNetwork":
+		result = map[string]any{"passphrase": network.TestNetworkPassphrase, "protocolVersion": 27}
 	case "sendTransaction":
 		f.sent = append(f.sent, req.Params["transaction"].(string))
 		status := "PENDING"
