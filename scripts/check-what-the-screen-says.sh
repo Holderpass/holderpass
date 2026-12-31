@@ -87,9 +87,17 @@ report() { # report <passed 0|1> <what>
 }
 
 # says <identity> <the screen's words about the token>
+# Testnet drops a request now and then, and the screen then says it could not
+# check. The page is loaded again, up to three times, and the reason printed.
 says() {
-  local got
-  got=$(page "$1" | grep -oE '>Token: [^<]*<' | head -1 | tr -d '<>') || true
+  local got html
+  for _ in 1 2 3; do
+    html=$(page "$1") || true
+    got=$(grep -oE '>Token: [^<]*<' <<<"$html" | head -1 | tr -d '<>') || true
+    [ "$got" = "Token: could not check" ] || break
+    echo "  ....  the screen could not check: $(grep -A1 '>Token: could not check<' <<<"$html" | sed -n 's/.*class="muted">\([^<]*\)<.*/\1/p')"
+    sleep 5
+  done
   local ok=0
   [ "$got" = "$2" ] || ok=1
   report "$ok" "screen: $2$([ "$ok" = 0 ] || echo "  (it said: ${got:-nothing})")"
