@@ -57,6 +57,7 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [x] 1.20 A network too busy to take a cancellation made the screen's Cancel fail at once. Send the same transaction again, up to five times. No script had run the button's own code on testnet: `check-cancel-on-a-real-token.sh` now cancels through it (S, 2026-12-31)
 - [x] 1.21 A cancellation that was sent but not confirmed showed its transaction hash once and left no record of it. Keep it in the holder's history (S, 2026-12-31)
 - [x] 1.22 A wrong address on the approve form answered with the network's codes, such as Error(Storage, MissingValue). Say that there is no contract there, or that it is not the kind expected (S, 2026-12-31)
+- [x] 1.23 The reference limit counted bytes while the form counts characters, so a shorter reference with accented or non-Latin letters was refused (S, 2026-12-31)
 
 ## Phase 2: it keeps working when OpenZeppelin moves
 
@@ -179,6 +180,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-31 | Reference limit counted in characters: 1.23 found and done |
 | 2026-12-31 | A wrong address is explained in words: 1.22 found and done |
 | 2026-12-31 | `serve` checks its settings against the network as it starts: 4.14 found and done |
 | 2026-12-31 | A failed approval keeps what was typed: 4.13 found and done |

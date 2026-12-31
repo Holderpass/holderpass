@@ -14,6 +14,7 @@ import (
 	"sort"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/holderpass/holderpass/claim"
 	"github.com/holderpass/holderpass/internal/chain"
@@ -429,7 +430,7 @@ func (d *Desk) Issue(ctx context.Context, identity string, topic uint32, referen
 	if days < 1 || days > maxDays {
 		return fmt.Errorf("valid for must be between 1 and %d days", maxDays)
 	}
-	if len(reference) > maxReferenceLen {
+	if utf8.RuneCountInString(reference) > maxReferenceLen {
 		return fmt.Errorf("reference must be %d characters or fewer", maxReferenceLen)
 	}
 	if !validWallet(wallet) {

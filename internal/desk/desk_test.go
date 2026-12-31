@@ -276,6 +276,17 @@ func TestIssueRefuses(t *testing.T) {
 	}
 }
 
+// The form stops at 120 characters, so the limit is characters, not bytes.
+func TestAReferenceIsLimitedByCharacters(t *testing.T) {
+	d := newDesk(t, &fakeChain{acceptAll: true}, nil)
+	if err := d.Issue(context.Background(), alice, 1, strings.Repeat("é", 120), "", 365); err != nil {
+		t.Fatalf("120 characters were refused: %v", err)
+	}
+	if err := d.Issue(context.Background(), alice, 1, strings.Repeat("é", 121), "", 365); err == nil {
+		t.Fatal("121 characters were accepted")
+	}
+}
+
 func TestHoldersSurviveARestart(t *testing.T) {
 	d := newDesk(t, &fakeChain{acceptAll: true}, nil)
 	if err := d.Issue(context.Background(), alice, 1, "customer 118", "", 365); err != nil {
