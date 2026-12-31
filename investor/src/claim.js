@@ -128,7 +128,7 @@ const same = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[
  * Has `wallet` ({ address, sign }) add the claim, and waits until the network
  * confirms it. Returns the transaction hash.
  */
-export async function addClaim(server, claim, wallet, onStep = () => {}) {
+export async function addClaim(server, claim, wallet, onStep = () => {}, pause = (ms) => new Promise((r) => setTimeout(r, ms))) {
   let account;
   try {
     account = await server.getAccount(wallet.address);
@@ -156,7 +156,13 @@ export async function addClaim(server, claim, wallet, onStep = () => {}) {
   }
 
   onStep("send");
-  const sent = await server.sendTransaction(signed);
+  let sent = await server.sendTransaction(signed);
+  // "Try again later" means the network did not take it, so the same signed transaction can go again.
+  for (let attempt = 1; sent.status === "TRY_AGAIN_LATER" && attempt < 5; attempt++) {
+    await pause(3000);
+    sent = await server.sendTransaction(signed);
+  }
+  if (sent.status === "TRY_AGAIN_LATER") throw new Explained("The network is busy, so nothing was sent. Wait a minute, then try again.");
   if (sent.status !== "PENDING" && sent.status !== "DUPLICATE") {
     throw new Explained("The network did not accept the transaction. Check that your wallet has some XLM for the fee, then try again.");
   }

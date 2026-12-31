@@ -185,6 +185,44 @@ test("tells them when the wallet has never been funded", async () => {
   await assert.rejects(addClaim(net, claim, wallet()), /needs a little XLM/);
 });
 
+// A network that gives these answers, one for each time it is sent something, and then the last one again.
+function answering(...statuses) {
+  const net = network({ auth: honest() });
+  net.sendTransaction = async (tx) => {
+    net.sent.push(tx);
+    const status = statuses[Math.min(net.sent.length, statuses.length) - 1];
+    return { status, hash: Buffer.from(tx.hash()).toString("hex") };
+  };
+  return net;
+}
+const noWait = async () => {};
+const hashesOf = (net) => new Set(net.sent.map((tx) => Buffer.from(tx.hash()).toString("hex")));
+
+test("sends the same signed transaction again when the network is busy", async () => {
+  const net = answering("TRY_AGAIN_LATER", "TRY_AGAIN_LATER", "PENDING");
+  const w = wallet();
+  await addClaim(net, claim, w, undefined, noWait);
+  assert.equal(net.sent.length, 3);
+  assert.equal(hashesOf(net).size, 1);
+  assert.equal(w.asked.length, 1); // they approved once
+});
+
+test("a network that stays busy is not blamed on the wallet", async () => {
+  const net = answering("TRY_AGAIN_LATER");
+  await assert.rejects(addClaim(net, claim, wallet(), undefined, noWait), (e) => {
+    assert.match(e.message, /busy/i);
+    assert.doesNotMatch(e.message, /XLM/);
+    return true;
+  });
+  assert.equal(net.sent.length, 5);
+});
+
+test("a transaction the network turns down is not sent again", async () => {
+  const net = answering("ERROR");
+  await assert.rejects(addClaim(net, claim, wallet(), undefined, noWait), /XLM/);
+  assert.equal(net.sent.length, 1);
+});
+
 // ---- what the page says before anyone presses anything ----
 
 function ledger({ valid = () => null, installed = [] }) {

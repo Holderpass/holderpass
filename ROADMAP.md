@@ -52,6 +52,7 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [x] 1.15 Match what the token does: given its identity registry, say when a wallet is not registered, is frozen, or is missing a claim on another topic (L, 2026-12-28: `serve -token -identity-registry` and a wallet per holder; the yes or no is the token verifier's own `verify_identity`, compared with OpenZeppelin's token on testnet by `scripts/check-what-the-screen-says.sh`. The compliance contract's transfer rules are not checked. Not in a release yet)
 - [ ] 1.16 The web server limits only how long request headers may take. Limit the whole request too (S)
 - [x] 1.17 The demo and the investor page offered the lowest network fee, which a busy testnet can leave waiting until it times out, as it did to stellar-cli on 28 December. Offer 10000 stroops, as `scripts/test-stack.sh` does (S, 2026-12-30)
+- [x] 1.18 When the network answered "try again later", the investor page told the holder to check their XLM. Send the same signed transaction again, and if it stays busy say that it is busy (S, 2026-12-31)
 
 ## Phase 2: it keeps working when OpenZeppelin moves
 
@@ -172,6 +173,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-31 | The investor page sends again when the network is busy: 1.18 found and done |
 | 2026-12-30 | The demo and the investor page offer more than the lowest network fee: 1.17 done |
 | 2026-12-26 | Version 0.1.2 released with the two screen fixes: 1.13 and 1.14 are now in a download |
 | 2026-12-26 | Issue plan rewritten without the finished work, and the tasks that had no item added here: 1.16, 2.7, 3.6, 4.7 to 4.12 |

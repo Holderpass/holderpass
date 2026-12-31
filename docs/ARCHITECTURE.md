@@ -101,7 +101,7 @@ because cancelling moves the nonce on.
 - `claim.js` has everything about a claim and no page code. `wallet.js` connects the wallet. `main.js` is the screen.
 - The link's data is in the part after `#`. `parseLink` refuses anything incomplete.
 - `lookUp` asks the chain where the claim stands, with no wallet.
-- `addClaim` builds the call, simulates it, and calls `checkBeforeSigning`: same source account, one operation, the exact function and arguments, exactly one permission for exactly that call, no sub-invocations, and last a fee of at most 200 XLM, which has its own message. It then refuses if the wallet returns a different transaction from the one it built.
+- `addClaim` builds the call, simulates it, and calls `checkBeforeSigning`: same source account, one operation, the exact function and arguments, exactly one permission for exactly that call, no sub-invocations, and last a fee of at most 200 XLM, which has its own message. It then refuses if the wallet returns a different transaction from the one it built. If the network answers "try again later", the same signed transaction is sent again, up to five times.
 
 ## 7a. The demo page
 
