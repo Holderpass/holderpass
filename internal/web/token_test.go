@@ -66,7 +66,7 @@ func hasNot(t *testing.T, body string, unwanted ...string) {
 
 func TestAHolderTheTokenRefusesNeedsYouThoughTheirClaimIsValid(t *testing.T) {
 	f := &fakeDesk{views: []desk.View{answered(desk.Active, chain.Standing{Verdict: chain.Frozen})}}
-	has(t, page200(t, withToken(t, f), "/"), "1 need you", "Token: will refuse (wallet frozen)")
+	has(t, page200(t, withToken(t, f), "/"), "1 needs you", "Token: will refuse (wallet frozen)")
 }
 
 func TestAHolderTheTokenAcceptsDoesNot(t *testing.T) {
@@ -83,7 +83,7 @@ func TestAHolderTheTokenAcceptsDoesNot(t *testing.T) {
 func TestACancelledHolderTheTokenStillAcceptsIsFlagged(t *testing.T) {
 	f := &fakeDesk{views: []desk.View{answered(desk.Cancelled, chain.Standing{Verdict: chain.Passes})}}
 	b := withToken(t, f)
-	has(t, page200(t, b, "/"), "1 need you", "Token: still accepts them")
+	has(t, page200(t, b, "/"), "1 needs you", "Token: still accepts them")
 	has(t, page200(t, b, holderPath), "You cancelled this holder, but the token still accepts their wallet")
 }
 

@@ -13,7 +13,7 @@
 {{define "main"}}
 {{with .Error}}<p class="error">{{.}}</p>{{end}}
 {{if .Attention}}
-<h1>{{len .Attention}} need you</h1>
+<h1>{{len .Attention}} need{{if eq (len .Attention) 1}}s{{end}} you</h1>
 {{template "rows" .Attention}}
 {{else if .Unchecked}}
 <h1>Nobody checked so far needs you</h1>
