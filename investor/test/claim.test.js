@@ -289,6 +289,18 @@ for (const [error, state] of [
     assert.equal(s.state, state);
   });
 }
+// What testnet answered on 31 December 2026 for a contract that does not exist. It is wiped from time to time, and a
+// link made before then names contracts that are gone: waiting will not bring them back.
+const nothingThere = "HostError: Error(Storage, MissingValue)\n\nEvent log (newest first):\n   0: ...";
+
+test("says the identity is not on the network, instead of blaming the network", async () => {
+  const gone = { simulateTransaction: async () => ({ _parsed: true, id: "1", latestLedger: 1, events: [], error: nothingThere }) };
+  assert.equal((await lookUp(gone, claim)).state, "missing");
+});
+test("says the same when the issuer contract is not on the network", async () => {
+  const s = await lookUp(ledger({ valid: () => nothingThere }), claim);
+  assert.equal(s.state, "missing");
+});
 test("a network problem is not reported as a bad link", async () => {
   await assert.rejects(lookUp(ledger({ valid: () => "connection reset by peer" }), claim), /connection reset/);
 });

@@ -69,7 +69,7 @@ wallets, KYC provider integrations, team accounts, any paid service.
 1. An issuer deploys the issuer contract and says which key may sign claims for which topic.
 2. A holder passes KYC elsewhere. The issuer enters the holder's identity contract address and presses **Approve**. Holderpass signs a claim and asks the issuer contract whether it would accept it before keeping it.
 3. The issuer sends the holder the link it gives. The link carries the signed claim after the `#`, which browsers do not send to the web server hosting the page.
-4. The holder opens the page, which looks the claim up on chain and says where it stands (ready, already added, newer one added, expired, cancelled, invalid).
+4. The holder opens the page, which looks the claim up on chain and says where it stands (ready, already added, newer one added, expired, cancelled, invalid, or naming contracts that are no longer on testnet).
 5. The holder presses the button. The page builds exactly one `add_claim` call, checks that the transaction and its permissions are that call and nothing else, and only then opens the wallet.
 6. If the wallet is also registered with the token and not frozen, it can now receive and send. The issuer's screen shows **Claim valid**, and with a token set it says whether the token would accept the wallet.
 7. Thirty days before expiry the screen shows **Renew**. The issuer signs a renewal and sends a new link.

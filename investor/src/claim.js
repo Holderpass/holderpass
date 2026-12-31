@@ -79,9 +79,20 @@ function transaction(account, contract, fn, args) {
 
 /**
  * Says where this claim stands, without needing a wallet.
- * state is one of: ready, added, newer, expired, cancelled, invalid.
+ * state is one of: ready, added, newer, expired, cancelled, invalid, missing.
  */
 export async function lookUp(server, claim) {
+  try {
+    return await standing(server, claim);
+  } catch (e) {
+    // The network's answer for a contract that is not there. Testnet is wiped from time to time, and then a link made
+    // before names contracts that are gone: waiting will not bring them back, so this is not a network problem.
+    if (e.message.includes("Error(Storage, MissingValue)")) return { state: "missing", validUntil: claim.validUntil };
+    throw e;
+  }
+}
+
+async function standing(server, claim) {
   const read = async (contract, fn, ...args) => {
     const nobody = new S.Account(S.Keypair.random().publicKey(), "0");
     const sim = await server.simulateTransaction(transaction(nobody, contract, fn, args));

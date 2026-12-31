@@ -57,6 +57,8 @@ async function start() {
       return done("This verification was cancelled", "Contact the company that sent you this link if you think that’s a mistake.");
     case "invalid":
       return done("This link doesn’t work", "The company that sent it needs to send you a new one.");
+    case "missing":
+      return done("This link doesn’t work any more", "What it points to is not on Stellar testnet, which is wiped from time to time. Ask the company that sent it for a new one.");
   }
   if (!found.owner.startsWith("G")) {
     return done("This is for a smart wallet", "This page can’t connect to smart wallets yet. Ask the company that sent you this link for another way to add it.");

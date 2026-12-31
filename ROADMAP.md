@@ -53,6 +53,7 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [ ] 1.16 The web server limits only how long request headers may take. Limit the whole request too (S)
 - [x] 1.17 The demo and the investor page offered the lowest network fee, which a busy testnet can leave waiting until it times out, as it did to stellar-cli on 28 December. Offer 10000 stroops, as `scripts/test-stack.sh` does (S, 2026-12-30)
 - [x] 1.18 When the network answered "try again later", the investor page told the holder to check their XLM. Send the same signed transaction again, and if it stays busy say that it is busy (S, 2026-12-31)
+- [x] 1.19 A link whose contracts are no longer on testnet, which is wiped from time to time, showed "We couldn't check your link" and offered to try again for ever. Say it no longer works and that a new one is needed (S, 2026-12-31)
 
 ## Phase 2: it keeps working when OpenZeppelin moves
 
@@ -173,6 +174,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-31 | The investor page says when a link's contracts are gone from testnet: 1.19 found and done |
 | 2026-12-31 | The investor page sends again when the network is busy: 1.18 found and done |
 | 2026-12-30 | The demo and the investor page offer more than the lowest network fee: 1.17 done |
 | 2026-12-26 | Version 0.1.2 released with the two screen fixes: 1.13 and 1.14 are now in a download |
