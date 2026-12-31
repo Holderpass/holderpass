@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -41,6 +42,7 @@ type fakeChain struct {
 	acceptAll  bool
 	err        error
 	cancelErr  error
+	cancelTx   string // the hash a failing cancellation still has
 	cancels    int
 	reads      atomic.Int64    // IsCancelled calls: one per holder checked
 	failFor    map[string]bool // holders whose check always fails
@@ -67,7 +69,7 @@ func (f *fakeChain) IsClaimValid(_ context.Context, _ string, _ uint32, sig, _ [
 }
 func (f *fakeChain) Cancel(context.Context, *keypair.Full, string, uint32) (string, error) {
 	if f.cancelErr != nil {
-		return "", f.cancelErr
+		return f.cancelTx, f.cancelErr
 	}
 	f.cancels++
 	f.cancelled = true
@@ -377,6 +379,38 @@ func TestCancel(t *testing.T) {
 	last := h.History[len(h.History)-1]
 	if f.cancels != 1 || last.What != "cancelled" || last.Tx != "deadbeef" {
 		t.Fatalf("cancels=%d history=%+v", f.cancels, h.History)
+	}
+}
+
+func TestACancellationThatWasNotConfirmedStaysInTheHistory(t *testing.T) {
+	f := &fakeChain{acceptAll: true}
+	d := newDesk(t, f, keypair.MustRandom())
+	if err := d.Issue(context.Background(), alice, 1, "", "", 365); err != nil {
+		t.Fatal(err)
+	}
+	f.cancelTx, f.cancelErr = "cafe", fmt.Errorf("transaction cafe: %w", chain.ErrUnconfirmed)
+	if err := d.Cancel(context.Background(), alice, 1); !errors.Is(err, chain.ErrUnconfirmed) {
+		t.Fatalf("got %v, want the chain's error", err)
+	}
+	h := d.holders()[0]
+	last := h.History[len(h.History)-1]
+	if last.What != "cancellation sent, not confirmed" || last.Tx != "cafe" {
+		t.Fatalf("history=%+v", h.History)
+	}
+}
+
+func TestARefusedCancellationIsNotInTheHistory(t *testing.T) {
+	f := &fakeChain{acceptAll: true}
+	d := newDesk(t, f, keypair.MustRandom())
+	if err := d.Issue(context.Background(), alice, 1, "", "", 365); err != nil {
+		t.Fatal(err)
+	}
+	f.cancelErr = chain.ErrNotCanceller
+	if err := d.Cancel(context.Background(), alice, 1); !errors.Is(err, chain.ErrNotCanceller) {
+		t.Fatalf("got %v", err)
+	}
+	if h := d.holders()[0]; len(h.History) != 1 {
+		t.Fatalf("history=%+v", h.History)
 	}
 }
 

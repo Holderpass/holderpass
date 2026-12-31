@@ -80,7 +80,7 @@ type Stamp struct {
 // Event is one thing that was done to a holder from this desk.
 type Event struct {
 	At   time.Time
-	What string // "signed" or "cancelled"
+	What string // "signed", "cancelled" or "cancellation sent, not confirmed"
 	Tx   string `json:",omitempty"`
 }
 
@@ -499,14 +499,22 @@ func (d *Desk) Cancel(ctx context.Context, identity string, topic uint32) error 
 	defer d.write.Unlock()
 	defer d.forget(identity, topic) // the chain may have changed even if this fails
 
+	record := func(what, tx string) error {
+		return d.update(identity, topic, func(h *Holder) {
+			h.History = append(h.History, Event{At: d.cfg.Now().UTC(), What: what, Tx: tx})
+		})
+	}
 	tx, err := d.cfg.Chain.Cancel(ctx, d.cfg.Canceller, identity, topic)
+	if errors.Is(err, chain.ErrUnconfirmed) {
+		// The error is shown once. Keep the hash, which is what it can be looked up by.
+		if saving := record("cancellation sent, not confirmed", tx); saving != nil {
+			return fmt.Errorf("%w (and recording it here failed: %w)", err, saving)
+		}
+	}
 	if err != nil {
 		return err
 	}
-	err = d.update(identity, topic, func(h *Holder) {
-		h.History = append(h.History, Event{At: d.cfg.Now().UTC(), What: "cancelled", Tx: tx})
-	})
-	if err != nil {
+	if err := record("cancelled", tx); err != nil {
 		return fmt.Errorf("the holder is cancelled (transaction %s), but recording it here failed: %w", tx, err)
 	}
 	return nil

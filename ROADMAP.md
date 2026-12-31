@@ -55,6 +55,7 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [x] 1.18 When the network answered "try again later", the investor page told the holder to check their XLM. Send the same signed transaction again, and if it stays busy say that it is busy (S, 2026-12-31)
 - [x] 1.19 A link whose contracts are no longer on testnet, which is wiped from time to time, showed "We couldn't check your link" and offered to try again for ever. Say it no longer works and that a new one is needed (S, 2026-12-31)
 - [x] 1.20 A network too busy to take a cancellation made the screen's Cancel fail at once. Send the same transaction again, up to five times. No script had run the button's own code on testnet: `check-cancel-on-a-real-token.sh` now cancels through it (S, 2026-12-31)
+- [x] 1.21 A cancellation that was sent but not confirmed showed its transaction hash once and left no record of it. Keep it in the holder's history (S, 2026-12-31)
 
 ## Phase 2: it keeps working when OpenZeppelin moves
 
@@ -175,6 +176,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2026-12-31 | An unconfirmed cancellation is kept in the holder's history: 1.21 found and done |
 | 2026-12-31 | The screen's Cancel holds on through a busy network, and is proven on testnet: 1.20 found and done |
 | 2026-12-31 | The investor page says when a link's contracts are gone from testnet: 1.19 found and done |
 | 2026-12-31 | The investor page sends again when the network is busy: 1.18 found and done |
