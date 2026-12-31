@@ -7,7 +7,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/holderpass/holderpass/claim"
 	"github.com/stellar/go-stellar-sdk/keypair"
@@ -35,6 +37,9 @@ type fakeRPC struct {
 	simulate func(contract, function string, args []xdr.ScVal) map[string]any
 	txStatus string
 	sent     []string // envelopes given to sendTransaction
+	// sendStatus is what sendTransaction answers each time, the last one from then on. PENDING if empty;
+	// "NO ANSWER" is a server that fails instead of answering.
+	sendStatus []string
 }
 
 func (f *fakeRPC) client() *Client {
@@ -44,6 +49,7 @@ func (f *fakeRPC) client() *Client {
 	if err != nil {
 		f.t.Fatal(err)
 	}
+	c.retryWait = 0
 	return c
 }
 
@@ -82,7 +88,15 @@ func (f *fakeRPC) serve(w http.ResponseWriter, r *http.Request) {
 		}}}
 	case "sendTransaction":
 		f.sent = append(f.sent, req.Params["transaction"].(string))
-		result = map[string]any{"status": "PENDING", "hash": "abc123", "latestLedger": 10, "latestLedgerCloseTime": "1"}
+		status := "PENDING"
+		if n := min(len(f.sent), len(f.sendStatus)); n > 0 {
+			status = f.sendStatus[n-1]
+		}
+		if status == "NO ANSWER" {
+			http.Error(w, "bad gateway", http.StatusBadGateway)
+			return
+		}
+		result = map[string]any{"status": status, "hash": "abc123", "latestLedger": 10, "latestLedgerCloseTime": "1"}
 	case "getTransaction":
 		result = map[string]any{"status": f.txStatus, "latestLedger": 11, "latestLedgerCloseTime": "1", "oldestLedgerCloseTime": "1"}
 	default:
@@ -450,5 +464,62 @@ func TestCancelThatFailsOnChainIsAnError(t *testing.T) {
 	}
 	if _, err := f.client().Cancel(context.Background(), keypair.MustRandom(), identityID, 1); err == nil {
 		t.Fatal("a failed transaction was reported as a cancellation")
+	}
+}
+
+func cancels(t *testing.T, sendStatus ...string) *fakeRPC {
+	f := &fakeRPC{t: t, txStatus: "SUCCESS", sendStatus: sendStatus}
+	f.simulate = func(_, function string, args []xdr.ScVal) map[string]any {
+		return simulatedCancel(t, "100000", sourceAuth(t, function, args))
+	}
+	return f
+}
+
+func TestCancelSendsAgainWhenTheNetworkIsBusy(t *testing.T) {
+	f := cancels(t, "TRY_AGAIN_LATER", "TRY_AGAIN_LATER", "PENDING")
+	if _, err := f.client().Cancel(context.Background(), keypair.MustRandom(), identityID, 1); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.sent) != 3 || f.sent[0] != f.sent[1] || f.sent[1] != f.sent[2] {
+		t.Fatalf("sent %d transactions, want the same one 3 times", len(f.sent))
+	}
+}
+
+func TestCancelGivesUpOnANetworkThatStaysBusy(t *testing.T) {
+	f := cancels(t, "TRY_AGAIN_LATER")
+	_, err := f.client().Cancel(context.Background(), keypair.MustRandom(), identityID, 1)
+	if err == nil || errors.Is(err, ErrUnconfirmed) || !strings.Contains(err.Error(), "busy") {
+		t.Fatalf("got %v, want to be told the network is busy and nothing was taken", err)
+	}
+	if len(f.sent) != 5 {
+		t.Fatalf("sent %d times, want 5", len(f.sent))
+	}
+}
+
+func TestCancelTheNetworkTurnsDownIsNotSentAgain(t *testing.T) {
+	f := cancels(t, "ERROR")
+	if _, err := f.client().Cancel(context.Background(), keypair.MustRandom(), identityID, 1); err == nil {
+		t.Fatal("a refused transaction was reported as a cancellation")
+	}
+	if len(f.sent) != 1 {
+		t.Fatalf("sent %d times, want 1", len(f.sent))
+	}
+}
+
+// The hash is all there is to look it up by, so it must come back with the error.
+func TestCancelThatIsNotConfirmedGivesItsHash(t *testing.T) {
+	for name, f := range map[string]*fakeRPC{
+		"the network never says":  cancels(t),
+		"the send gets no answer": cancels(t, "NO ANSWER"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			f.t, f.txStatus = t, "NOT_FOUND"
+			ctx, stop := context.WithTimeout(context.Background(), 2*time.Second)
+			defer stop()
+			hash, err := f.client().Cancel(ctx, keypair.MustRandom(), identityID, 1)
+			if !errors.Is(err, ErrUnconfirmed) || len(hash) != 64 {
+				t.Fatalf("got hash %q and %v, want the hash and ErrUnconfirmed", hash, err)
+			}
+		})
 	}
 }

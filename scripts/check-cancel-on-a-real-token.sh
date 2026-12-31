@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Deploys OpenZeppelin's regulated token (stellar-contracts v0.8.0) to Stellar
 # testnet with the Holderpass issuer contract as its trusted KYC issuer, gives
-# three investors some tokens, then cancels one of them and tries to move money.
+# three investors some tokens, then cancels one of them, through the code behind the
+# screen's Cancel button, and tries to move money.
 #
 # Needs: bash 4+, curl, git, go, cargo with wasm32v1-none, and stellar-cli.
 # Uses throwaway testnet accounts. The first run compiles a lot; allow an hour.
@@ -141,6 +142,20 @@ screen_reads() {
   report "$ok" "$2" "The screen reads ${1^}"
 }
 
+# screen_cancels <person>: cancels with the guard key through the Go code the
+# screen's Cancel button runs (internal/chain, testnet_test.go).
+screen_cancels() {
+  local out ok=0
+  if ! out=$(cd "$here" && HOLDERPASS_ISSUER="$issuer" HOLDERPASS_IDENTITY="${identity[$1]}" \
+    HOLDERPASS_CANCELLER_KEY="$(stellar keys secret guard)" \
+    go test -tags testnet -count=1 -v -run '^TestCancelARealHolder$' ./internal/chain/ 2>&1) || ! grep -q '^--- PASS' <<<"$out"; then
+    ok=1
+    printf '%s\n' "$out" | grep -E 'cancel|testnet_test|SKIP' | head -5
+  fi
+  printf '%s\n' "$out" >>"$log"
+  report "$ok" "done" "The screen's Cancel stops ${1^}, and says so if pressed again" "$(link_in "$out")"
+}
+
 # send <allowed|blocked> <from> <to>
 send() {
   local want=$1 from=$2 to=$3 out got
@@ -157,12 +172,11 @@ send() {
   [ "$got" = "$want" ] || ok=1
   report "$ok" "$got" "$what" "$(link_in "$out")"
 }
-change() { # change <cancel|restore> <person>: cancel with the guard key, restore with the owner key
-  local out source=admin extra=()
-  if [ "$1" = cancel ]; then source=guard; extra=(--operator "$guard"); fi
-  out=$(invoke "$source" "$issuer" "$1" --identity "${identity[$2]}" --claim_topic 1 "${extra[@]}" 2>&1)
+restore() { # restore <person>: only the owner key can
+  local out
+  out=$(invoke admin "$issuer" restore --identity "${identity[$1]}" --claim_topic 1 2>&1)
   printf '%s\n' "$out" >>"$log"
-  report 0 "done" "The issuer ${1}s ${2^}" "$(link_in "$out")"
+  report 0 "done" "The issuer restores ${1^}" "$(link_in "$out")"
 }
 
 echo
@@ -171,7 +185,7 @@ screen_reads alice valid
 send allowed alice bob
 echo
 echo "Alice fails a sanctions check"
-change cancel alice
+screen_cancels alice
 screen_reads alice cancelled
 screen_reads bob valid
 send blocked alice bob
@@ -189,7 +203,7 @@ else
 fi
 echo
 echo "Alice is cleared"
-change restore alice
+restore alice
 screen_reads alice stale
 send blocked alice bob
 stamp alice

@@ -1,17 +1,49 @@
 //go:build testnet
 
-// Reads a real holder on testnet through the same calls the issuer's screen
-// makes. scripts/check-cancel-on-a-real-token.sh runs it at each step; it is
+// Reads and cancels a real holder on testnet through the same calls the issuer's
+// screen makes. scripts/check-cancel-on-a-real-token.sh runs them; they are
 // skipped by `go test ./...` because of the build tag.
 package chain
 
 import (
 	"context"
+	"errors"
 	"os"
 	"testing"
 
+	"github.com/stellar/go-stellar-sdk/keypair"
 	"github.com/stellar/go-stellar-sdk/network"
 )
+
+// TestCancelARealHolder cancels HOLDERPASS_IDENTITY for topic 1 the way the
+// screen's Cancel button does, with HOLDERPASS_CANCELLER_KEY, then asks again
+// and expects to be told it is done already.
+func TestCancelARealHolder(t *testing.T) {
+	issuer, identity, secret := os.Getenv("HOLDERPASS_ISSUER"), os.Getenv("HOLDERPASS_IDENTITY"), os.Getenv("HOLDERPASS_CANCELLER_KEY")
+	if issuer == "" || identity == "" || secret == "" {
+		t.Skip("set HOLDERPASS_ISSUER, HOLDERPASS_IDENTITY and HOLDERPASS_CANCELLER_KEY")
+	}
+	key, err := keypair.ParseFull(secret)
+	if err != nil {
+		t.Fatal("HOLDERPASS_CANCELLER_KEY is not a secret key") // never the value
+	}
+	rpc := os.Getenv("HOLDERPASS_RPC")
+	if rpc == "" {
+		rpc = "https://soroban-testnet.stellar.org"
+	}
+	c, err := New(rpc, network.TestNetworkPassphrase, issuer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash, err := c.Cancel(context.Background(), key, identity, 1)
+	if err != nil {
+		t.Fatalf("cancel: %v", err)
+	}
+	t.Logf("https://stellar.expert/explorer/testnet/tx/%s", hash)
+	if _, err := c.Cancel(context.Background(), key, identity, 1); !errors.Is(err, ErrAlreadyCancelled) {
+		t.Fatalf("cancelling again: got %v, want ErrAlreadyCancelled", err)
+	}
+}
 
 // TestReadARealHolder reads HOLDERPASS_IDENTITY for topic 1 from
 // HOLDERPASS_ISSUER and expects HOLDERPASS_WANT:

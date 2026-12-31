@@ -25,6 +25,8 @@ var (
 	ErrAlreadyCancelled = errors.New("this holder is already cancelled")
 	ErrNotCanceller     = errors.New("this key is not allowed to cancel on the issuer contract")
 	ErrRefusedToSign    = errors.New("refused to sign")
+	// ErrUnconfirmed comes with the transaction's hash: it left here and may or may not have gone through.
+	ErrUnconfirmed = errors.New("sent but not confirmed")
 )
 
 const (
@@ -40,6 +42,8 @@ const (
 
 	requestTimeout = 20 * time.Second
 	confirmTimeout = 90 * time.Second
+	busyWait       = 3 * time.Second
+	sendAttempts   = 5
 
 	// Reads are simulated and never submitted, so their source account does
 	// not have to exist.
@@ -51,6 +55,7 @@ type Client struct {
 	rpc        *rpcclient.Client
 	passphrase string
 	issuer     string
+	retryWait  time.Duration // between sends to a network that is busy
 }
 
 // Claim is a claim as stored on a holder's identity contract.
@@ -68,6 +73,7 @@ func New(rpcURL, passphrase, issuer string) (*Client, error) {
 		rpc:        rpcclient.NewClient(rpcURL, &http.Client{Timeout: requestTimeout}),
 		passphrase: passphrase,
 		issuer:     issuer,
+		retryWait:  busyWait,
 	}, nil
 }
 
@@ -167,7 +173,8 @@ func (c *Client) InstalledClaim(ctx context.Context, identity string, topic uint
 
 // Cancel cancels the holder for topic, signing with kp, which must be the
 // issuer contract's canceller or owner. It returns the transaction hash once
-// the transaction has succeeded on chain.
+// the transaction has succeeded on chain. If it was sent and nothing says how
+// it ended, it returns the hash together with ErrUnconfirmed.
 func (c *Client) Cancel(ctx context.Context, kp *keypair.Full, identity string, topic uint32) (string, error) {
 	id, err := addressVal(identity)
 	if err != nil {
@@ -235,24 +242,49 @@ func (c *Client) Cancel(ctx context.Context, kp *keypair.Full, identity string, 
 		return "", err
 	}
 
-	sent, err := c.rpc.SendTransaction(ctx, protocol.SendTransactionRequest{Transaction: envelope})
-	if err != nil {
-		return "", fmt.Errorf("sending transaction %s; it may or may not have gone through: %w", hash, err)
-	}
-	if sent.Status != "PENDING" && sent.Status != "DUPLICATE" {
-		return "", fmt.Errorf("the network did not take the transaction (%s)", sent.Status)
+	if err := c.send(ctx, envelope); errors.Is(err, ErrUnconfirmed) {
+		return hash, fmt.Errorf("transaction %s: %w; check the status before trying again", hash, err)
+	} else if err != nil {
+		return "", err
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, confirmTimeout)
 	defer cancel()
 	result, err := c.rpc.PollTransaction(ctx, hash)
 	if err != nil {
-		return "", fmt.Errorf("transaction %s was sent but not confirmed; check it before trying again: %w", hash, err)
+		return hash, fmt.Errorf("transaction %s: %w; check the status before trying again: %w", hash, ErrUnconfirmed, err)
 	}
 	if result.Status != protocol.TransactionStatusSuccess {
 		return "", fmt.Errorf("transaction %s failed on chain", hash)
 	}
 	return hash, nil
+}
+
+// send hands a signed transaction to the network. "Try again later" means it
+// was not taken, so the same one can go again. No answer at all means it may
+// have been.
+func (c *Client) send(ctx context.Context, envelope string) error {
+	for attempt := 1; ; attempt++ {
+		sent, err := c.rpc.SendTransaction(ctx, protocol.SendTransactionRequest{Transaction: envelope})
+		if err != nil {
+			return fmt.Errorf("%w: %w", ErrUnconfirmed, err)
+		}
+		switch sent.Status {
+		case "PENDING", "DUPLICATE":
+			return nil
+		case "TRY_AGAIN_LATER":
+			if attempt == sendAttempts {
+				return errors.New("the network is busy and did not take the transaction, so nothing changed; wait a minute and try again")
+			}
+		default:
+			return fmt.Errorf("the network did not take the transaction (%s)", sent.Status)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("the network was busy and did not take the transaction, so nothing changed: %w", ctx.Err())
+		case <-time.After(c.retryWait):
+		}
+	}
 }
 
 // checkAuth returns the authorisations from a simulation, provided they permit
