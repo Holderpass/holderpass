@@ -129,7 +129,7 @@ func (c *Client) claimAccepted(ctx context.Context, issuer, identity string, top
 	case strings.Contains(resp.Error, "Error(Contract,"), strings.Contains(resp.Error, "Error(Crypto,"):
 		return false, nil
 	default:
-		return false, fmt.Errorf("is_claim_valid: %s", firstLine(resp.Error))
+		return false, failure("is_claim_valid", resp.Error)
 	}
 }
 
@@ -203,7 +203,7 @@ func (c *Client) Cancel(ctx context.Context, kp *keypair.Full, identity string, 
 	case strings.Contains(resp.Error, "Error(Contract, #7007)"):
 		return "", ErrNotCanceller
 	case resp.Error != "":
-		return "", fmt.Errorf("cancel: %s", firstLine(resp.Error))
+		return "", failure("cancel", resp.Error)
 	}
 
 	if resp.MinResourceFee > maxResourceFee {
@@ -337,7 +337,7 @@ func (c *Client) read(ctx context.Context, contract, function string, args ...xd
 // result is the value a simulated call returned.
 func result(function string, resp protocol.SimulateTransactionResponse) (xdr.ScVal, error) {
 	if resp.Error != "" {
-		return xdr.ScVal{}, fmt.Errorf("%s: %s", function, firstLine(resp.Error))
+		return xdr.ScVal{}, failure(function, resp.Error)
 	}
 	if len(resp.Results) != 1 || resp.Results[0].ReturnValueXDR == nil {
 		return xdr.ScVal{}, fmt.Errorf("%s: the RPC server returned no result", function)
@@ -446,6 +446,18 @@ func u32Val(n uint32) xdr.ScVal {
 func bytesVal(b []byte) xdr.ScVal {
 	v := xdr.ScBytes(b)
 	return xdr.ScVal{Type: xdr.ScValTypeScvBytes, Bytes: &v}
+}
+
+// failure is a call the network could not make. The two that a wrong address
+// causes are said in words; anything else is given as the network put it.
+func failure(function, message string) error {
+	switch {
+	case strings.Contains(message, "Error(Storage, MissingValue)"):
+		return fmt.Errorf("%s: %w", function, ErrNoContract)
+	case strings.Contains(message, "Error(WasmVm, MissingValue)"):
+		return fmt.Errorf("%s: the contract at this address has no such function, so it is not the kind of contract that was expected", function)
+	}
+	return fmt.Errorf("%s: %s", function, firstLine(message))
 }
 
 func firstLine(s string) string {

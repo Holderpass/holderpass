@@ -285,7 +285,7 @@ func (c *Client) accepts(ctx context.Context, contract, function string, args ..
 	case isContractError(resp.Error):
 		return false, nil
 	default:
-		return false, fmt.Errorf("%s: %s", function, firstLine(resp.Error))
+		return false, failure(function, resp.Error)
 	}
 }
 

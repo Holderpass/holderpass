@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/stellar/go-stellar-sdk/xdr"
 )
@@ -40,9 +39,6 @@ func (c *Client) CheckAccount(ctx context.Context, address string) error {
 func (c *Client) named(ctx context.Context, function string) (string, error) {
 	v, err := c.read(ctx, c.issuer, function)
 	if err != nil {
-		if strings.Contains(err.Error(), "Error(Storage, MissingValue)") {
-			return "", ErrNoContract
-		}
 		return "", err
 	}
 	if v.Type == xdr.ScValTypeScvVoid {

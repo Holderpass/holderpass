@@ -3,6 +3,7 @@ package chain
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stellar/go-stellar-sdk/network"
@@ -46,5 +47,21 @@ func TestNetworkPassphrase(t *testing.T) {
 	got, err := f.client().NetworkPassphrase(context.Background())
 	if err != nil || got != network.TestNetworkPassphrase {
 		t.Fatalf("NetworkPassphrase = %q, %v", got, err)
+	}
+}
+
+// The network's own codes mean nothing to somebody who pasted the wrong address.
+func TestAWrongAddressIsSaidInWords(t *testing.T) {
+	for code, want := range map[string]string{
+		"HostError: Error(Storage, MissingValue)": "there is no contract at this address",
+		"HostError: Error(WasmVm, MissingValue)":  "not the kind of contract",
+		"HostError: Error(Value, InvalidInput)":   "HostError: Error(Value, InvalidInput)",
+	} {
+		f := &fakeRPC{t: t}
+		f.simulate = func(string, string, []xdr.ScVal) map[string]any { return fails(code + "\n\nEvent log") }
+		_, err := f.client().InstalledClaim(context.Background(), identityID, 1)
+		if err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "Event log") {
+			t.Errorf("%s: got %v, want it to say %q", code, err, want)
+		}
 	}
 }
