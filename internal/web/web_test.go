@@ -316,6 +316,36 @@ func TestApproveShowsWhatWentWrong(t *testing.T) {
 	}
 }
 
+func TestAFailedApprovalKeepsWhatWasTyped(t *testing.T) {
+	f := &fakeDesk{issueErr: errors.New("could not check whether this holder is cancelled")}
+	b := signedIn(t, f, true)
+	rec := b.do("POST", "/holders", url.Values{"identity": {alice}, "topic": {"2"}, "days": {"90"}, "reference": {`customer "118"`}})
+	has(t, rec.Body.String(), `value="`+alice+`"`, `value="customer &#34;118&#34;"`, `value="2"`, `value="90"`)
+
+	// A number that would not parse is given back too, to be corrected.
+	rec = b.do("POST", "/holders", url.Values{"identity": {alice}, "topic": {"1"}, "days": {"a year"}})
+	has(t, rec.Body.String(), `value="`+alice+`"`, `value="a year"`)
+
+	// A fresh page starts with the usual topic and length, and nothing else filled in.
+	body := page200(t, b, "/")
+	has(t, body, `name="topic" type="number" min="0" value="1"`, `name="days" type="number" min="1" max="36500" value="365"`)
+	hasNot(t, body, alice)
+}
+
+func TestAFailedRenewalStaysOnTheHolder(t *testing.T) {
+	f := &fakeDesk{views: []desk.View{view(desk.Active, "customer 118")}, issueErr: errors.New("the network did not answer")}
+	b := signedIn(t, f, true)
+	body := page200(t, b, holderPath)
+	has(t, body, `name="from" value="holder"`)
+
+	rec := b.do("POST", "/holders", url.Values{"identity": {alice}, "topic": {"1"}, "days": {"90"}, "from": {"holder"}})
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status %d", rec.Code)
+	}
+	has(t, rec.Body.String(), "Nothing was signed: the network did not answer", "customer 118", "Renew early")
+	hasNot(t, rec.Body.String(), "Approve a holder")
+}
+
 func TestListSaysWhoNeedsWhat(t *testing.T) {
 	soon := view(desk.RenewSoon, "customer 7")
 	soon.ValidUntil = now.Add(10 * 24 * time.Hour)

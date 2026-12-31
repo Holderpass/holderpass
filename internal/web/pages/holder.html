@@ -39,6 +39,7 @@
 <form method="post" action="/holders" class="card">
   <input type="hidden" name="identity" value="{{.Identity}}">
   <input type="hidden" name="topic" value="{{.Topic}}">
+  <input type="hidden" name="from" value="holder">
   <label>Valid for (days)
     <input name="days" type="number" min="1" max="36500" value="365" required>
   </label>

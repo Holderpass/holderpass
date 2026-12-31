@@ -42,23 +42,23 @@
 <h2>Approve a holder</h2>
 <form method="post" action="/holders" class="card">
   <label>Identity contract
-    <input name="identity" placeholder="C..." required spellcheck="false" autocomplete="off">
+    <input name="identity" value="{{.Form.Identity}}" placeholder="C..." required spellcheck="false" autocomplete="off">
     <small>The address of their identity contract. Not their wallet.</small>
   </label>
   <label><span>Reference <em>optional</em></span>
-    <input name="reference" maxlength="120" placeholder="customer 118" autocomplete="off">
+    <input name="reference" value="{{.Form.Reference}}" maxlength="120" placeholder="customer 118" autocomplete="off">
     <small>How you find them in your own records. Kept on this machine only. Use a number, not a name.</small>
   </label>
   {{if .CheckToken}}<label><span>Wallet address <em>optional</em></span>
-    <input name="wallet" placeholder="G..." spellcheck="false" autocomplete="off">
+    <input name="wallet" value="{{.Form.Wallet}}" placeholder="G..." spellcheck="false" autocomplete="off">
     <small>The wallet that will hold the token. With it, this screen says whether the token accepts them.</small>
   </label>
   {{end}}  <div class="pair">
     <label>Claim topic
-      <input name="topic" type="number" min="0" value="1" required>
+      <input name="topic" type="number" min="0" value="{{.Form.Topic}}" required>
     </label>
     <label>Valid for (days)
-      <input name="days" type="number" min="1" max="36500" value="365" required>
+      <input name="days" type="number" min="1" max="36500" value="{{.Form.Days}}" required>
     </label>
   </div>
   <button>Sign claim</button>

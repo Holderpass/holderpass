@@ -211,11 +211,11 @@ func (s *server) private(next http.HandlerFunc) http.Handler {
 // ---- pages ----
 
 func (s *server) home(w http.ResponseWriter, r *http.Request) {
-	s.renderHome(w, r, http.StatusOK, "")
+	s.renderHome(w, r, http.StatusOK, "", blankApproval)
 }
 
-func (s *server) renderHome(w http.ResponseWriter, r *http.Request, code int, problem string) {
-	p := page{SignedIn: true, Error: problem, Network: s.cfg.Network, CheckToken: s.cfg.Registry != ""}
+func (s *server) renderHome(w http.ResponseWriter, r *http.Request, code int, problem string, form approval) {
+	p := page{SignedIn: true, Error: problem, Network: s.cfg.Network, CheckToken: s.cfg.Registry != "", Form: form}
 	for _, v := range s.cfg.Desk.List(r.Context()) {
 		row := s.row(v)
 		if v.TokenNeedsLook() { // whatever their claim says
@@ -236,22 +236,40 @@ func (s *server) renderHome(w http.ResponseWriter, r *http.Request, code int, pr
 	s.render(w, code, "home", p)
 }
 
+// approval is what the form to approve a holder holds, kept as typed so that a
+// failure can give it back to be corrected or sent again.
+type approval struct{ Identity, Reference, Wallet, Topic, Days string }
+
+var blankApproval = approval{Topic: "1", Days: "365"}
+
 func (s *server) approve(w http.ResponseWriter, r *http.Request) {
-	identity := strings.TrimSpace(r.PostFormValue("identity"))
-	topic, err := strconv.ParseUint(strings.TrimSpace(r.PostFormValue("topic")), 10, 32)
+	field := func(name string) string { return strings.TrimSpace(r.PostFormValue(name)) }
+	form := approval{field("identity"), field("reference"), field("wallet"), field("topic"), field("days")}
+	// The renewal form on a holder's own page says so, and a failure goes back there.
+	refuse := func(problem string) {
+		if field("from") == "holder" {
+			if topic, err := strconv.ParseUint(form.Topic, 10, 32); err == nil {
+				if v, ok := s.cfg.Desk.Get(r.Context(), form.Identity, uint32(topic)); ok {
+					s.renderHolder(w, http.StatusUnprocessableEntity, v, problem)
+					return
+				}
+			}
+		}
+		s.renderHome(w, r, http.StatusUnprocessableEntity, problem, form)
+	}
+	topic, err := strconv.ParseUint(form.Topic, 10, 32)
 	if err != nil {
-		s.renderHome(w, r, http.StatusUnprocessableEntity, "Topic must be a whole number. KYC is usually 1.")
+		refuse("Topic must be a whole number. KYC is usually 1.")
 		return
 	}
-	days, err := strconv.Atoi(strings.TrimSpace(r.PostFormValue("days")))
+	days, err := strconv.Atoi(form.Days)
 	if err != nil {
-		s.renderHome(w, r, http.StatusUnprocessableEntity, "Valid for must be a whole number of days.")
+		refuse("Valid for must be a whole number of days.")
 		return
 	}
-	reference := strings.TrimSpace(r.PostFormValue("reference"))
-	wallet := strings.TrimSpace(r.PostFormValue("wallet"))
-	if err := s.cfg.Desk.Issue(r.Context(), identity, uint32(topic), reference, wallet, days); err != nil {
-		s.renderHome(w, r, http.StatusUnprocessableEntity, "Nothing was signed: "+err.Error())
+	identity := form.Identity
+	if err := s.cfg.Desk.Issue(r.Context(), identity, uint32(topic), form.Reference, form.Wallet, days); err != nil {
+		refuse("Nothing was signed: " + err.Error())
 		return
 	}
 	// Issue only succeeds for a valid contract address, so this path is safe.
@@ -364,6 +382,7 @@ type page struct {
 	Attention, Unchecked []row
 	Fine, Cancelled      []row
 	Holder               *row
+	Form                 approval
 	Command, Link        string
 	CanCancel            bool
 	CheckToken           bool // a token is set
