@@ -258,7 +258,7 @@ From Go, use the [`claim`](claim/claim.go) package directly.
 - `go test ./...` compares every byte format against output from OpenZeppelin's `stellar-tokens` 0.8.0. The program that produces those vectors is in [`testdata/oz-vectors`](testdata/oz-vectors).
 - `cargo test` in `contracts/issuer` covers the issuer contract, including who is allowed to cancel and restore, and everything the cancelling key must not be able to do.
 - The service's tests include an RPC server that lies (a huge fee, extra permissions slipped into the transaction) to check that it refuses to sign.
-- The two scripts in [`scripts`](scripts) check both parts end to end, against contracts deployed to testnet.
+- Three scripts check it end to end against contracts deployed to testnet: [signing](scripts/check-against-openzeppelin.sh) against OpenZeppelin's claim issuer, [cancelling](scripts/check-cancel-on-a-real-token.sh) on its token, and [what the screen says](scripts/check-what-the-screen-says.sh) compared with what the token does.
 
 ## What Holderpass does not do
 
