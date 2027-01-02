@@ -10,11 +10,10 @@
 ![Status](https://img.shields.io/badge/status-early%2C%20not%20audited-orange)
 [![Licence](https://img.shields.io/badge/licence-MIT-lightgrey)](LICENSE)
 
-**Built for Stellar.** Issue, renew and cancel KYC claims, with Go and a Soroban contract.
+**Built for Stellar. KYC claim issuing for regulated tokens ([SEP-57](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0057.md)), written in Go with a Soroban contract.**
 
-Some tokens may only be held by people who have passed an identity check (KYC). Tokens built on OpenZeppelin's Stellar RWA contracts ([SEP-57](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0057.md)) check this on every transfer: the holder needs a claim signed by a trusted issuer. OpenZeppelin provides the contracts that check claims. **Holderpass is for the company that has to sign them:** approve a holder, see who needs to renew, and cancel one person who fails a later check.
-
-**[Try the demo](https://holderpass.github.io/holderpass/demo.html)** (no wallet) · [Testnet records](#cancel-one-holder) · [One-command setup](#try-the-whole-setup-with-one-command) · [Run it](#run-the-issuers-screen) · [Investor page](#the-investors-page) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+Some tokens may only be held by people who have passed an identity check (KYC). Holderpass is for whoever has to record
+that on chain: approve a holder, see who needs to renew, and cancel one person who fails a later check.
 
 > [!IMPORTANT]
 > Holderpass is early and works on Stellar testnet only. It is not audited, so don't use it on mainnet. It does not perform KYC: it signs a decision that a person or a KYC provider has already made.
@@ -23,12 +22,52 @@ Some tokens may only be held by people who have passed an identity check (KYC). 
 
 Both holders have a valid claim; the token treats them differently, and the screen says so. Customer 101 [added their claim](https://stellar.expert/explorer/testnet/tx/5ce77b308d16d3b194b9d0f4f30e216353a25cc2a8f858ced325b746047341f9) and passes. Customer 102 [added theirs](https://stellar.expert/explorer/testnet/tx/f394b5226cb2aca7c792c2fc9b698872bbfac9b491307ab9ed1bafa25284c17a) too, then the token's admin [froze their wallet](https://stellar.expert/explorer/testnet/tx/c04173d94e130f1a55b14c6de506e29568e2cf7e6b5ecf0ecac50895b5ade645), so the token refuses them. Testnet, 28 December 2026; see [what the token says](#what-the-token-says).
 
-It has four parts:
+## Why this exists
 
-- [**A screen for the issuer**](#run-the-issuers-screen): approve a holder, see who needs to renew or hasn't added their claim yet, and cancel somebody
+A regulated token, such as a share in a fund or a property, may only be held by people who passed an identity check.
+Tokens built on OpenZeppelin's Stellar RWA contracts check that on every transfer: the holder needs a claim signed by a
+trusted issuer.
+
+OpenZeppelin ships the contracts that **check** claims. The issuer's daily work is left to whoever runs the token. Their
+[example guide](https://github.com/OpenZeppelin/stellar-contracts/tree/main/examples/rwa) signs a claim with a command
+that prints two values to paste into another command, for one holder and one topic at a time. Claims also run out, and
+people fail later checks: somebody has to know who needs renewing, and be able to stop one person without breaking
+everyone else's claim.
+
+## What you get
+
+- [**A screen for the issuer**](#run-the-issuers-screen): approve a holder, see who needs to renew or hasn't added their claim yet, and cancel somebody. Given the token, it also says whether the token would accept each of them (this needs a build newer than the latest release)
 - [**A page for the investor**](#the-investors-page): they open a link, connect their wallet and press one button
 - [**A claim issuer contract**](#cancel-one-holder) that can cancel one holder, for when somebody who passed KYC last year fails a sanctions check today
 - [**A command and Go package**](#sign-a-claim) that sign claims in the format OpenZeppelin's contracts check
+- [**A demo**](#try-it) that runs the whole story on testnet in your browser, with no wallet
+
+## What makes it different
+
+- **It is the issuer's side, ready to run:** one program with a screen, a page for the investor and the contract. No
+  database, and nothing hosted by us.
+- **One holder can be cancelled.** OpenZeppelin's library has the pieces for it, but their example claim issuer can only
+  remove a signing key, which cancels everybody that key signed for. Holderpass's contract cancels one holder.
+- **Cancelling does not need the owner key.** A second key can stop holders and do nothing else, so the key that
+  controls the contract can stay off the server.
+- **The screen reports what the chain says.** If the network does not answer, a holder is shown as not checked, never
+  as fine.
+
+## What it is, and what it isn't
+
+It is the issuer's side of KYC claims, run by one issuer on their own machine.
+
+It is **not**:
+
+- a KYC provider: it never checks anyone's identity or stores documents. It signs a decision that a person or a KYC
+  provider has already made, and no personal data belongs in a claim, which lives on a public ledger;
+- a tool to deploy or run the token: freezing, moving and seizing tokens stay with the token's admin;
+- a way to stop another issuer's claim: if your token trusts two issuers for a topic, both have to cancel;
+- a hosted service or a team product: one password, no accounts;
+- ready for real money: testnet only, not audited, SEP-57 is still a Draft, and it is built against OpenZeppelin 0.8.0
+  (the 0.9 release candidates are untried).
+
+The full list is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Try it
 
@@ -173,7 +212,7 @@ For now it works on testnet, with Varial (formerly Freighter), for identity cont
 
 ## Cancel one holder
 
-OpenZeppelin's example claim issuer can remove a signing key, which invalidates the claims of everyone that key signed for. It has no call that stops one holder and leaves the others alone. [`contracts/issuer`](contracts/issuer) adds that:
+OpenZeppelin's example claim issuer can remove a signing key, which invalidates the claims of everyone that key signed for. It has no call that stops one holder and leaves the others alone. OpenZeppelin's library does have the pieces (revoking one claim, and moving a holder's nonce), but an issuer would have to add calls for them and deploy their own contract. [`contracts/issuer`](contracts/issuer) is that contract:
 
 | Call | Effect |
 | --- | --- |
@@ -259,10 +298,6 @@ From Go, use the [`claim`](claim/claim.go) package directly.
 - `cargo test` in `contracts/issuer` covers the issuer contract, including who is allowed to cancel and restore, and everything the cancelling key must not be able to do.
 - The service's tests include an RPC server that lies (a huge fee, extra permissions slipped into the transaction) to check that it refuses to sign.
 - Three scripts check it end to end against contracts deployed to testnet: [signing](scripts/check-against-openzeppelin.sh) against OpenZeppelin's claim issuer, [cancelling](scripts/check-cancel-on-a-real-token.sh) on its token, and [what the screen says](scripts/check-what-the-screen-says.sh) compared with what the token does.
-
-## What Holderpass does not do
-
-It does not perform KYC and does not store identity documents. It signs a decision that a person or a KYC provider has already made. Claims live on a public ledger, so no personal data belongs in them.
 
 ## Documentation
 

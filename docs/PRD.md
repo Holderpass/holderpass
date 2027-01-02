@@ -35,7 +35,7 @@ Be honest about the evidence:
 - OpenZeppelin's own guide signs a claim with a Rust command that prints two hex values to paste into a CLI call, one holder at a time, using a published test key (`examples/rwa/README.md`).
 - BootNode's strata-vault-kit [issue #238](https://github.com/BootNodeDev/strata-vault-kit/issues/238) (26 Oct 2026) records that no SEP-57 or ERC-3643 identity registry was live on Stellar mainnet and that outside issuers only "sign KYC claims". They chose to ship their own registry and accept claims signed by an outside issuer.
 - Two other repositories (DiamondzShadow/diamondz-tokenize-public, Parikshit7319/laissez) each wrote their own claim signing.
-- **SEP-57 is a Draft** (status "Draft", version 0.4.0, updated 8 Sep 2026), and OpenZeppelin's latest stable release is v0.8.0 (20 Oct 2026) with v0.9.0-rc.1 published 4 Dec 2026.
+- **SEP-57 is a Draft** (status "Draft", version 0.4.0, updated 8 Sep 2026), and OpenZeppelin's latest stable release is v0.8.0 (20 Oct 2026) with release candidates for v0.9.0 since (rc.2 on 30 Dec 2026, claim signing unchanged from rc.1).
 - **No named issuer or investor has used Holderpass or asked for it.** BootNode's work is evidence of the problem, not of demand for this tool. Everything about the user is an assumption until a real issuer uses it.
 
 ### How the user works today, and what that means
@@ -46,7 +46,7 @@ Be honest about the evidence:
 | The holder has an identity contract and only they can add a claim to it | give them a link and a one-button page, or a ready `stellar` command for people who prefer a terminal |
 | Claims expire (a year is common) | show who needs renewing, and who has been sent a renewal but has not added it |
 | Somebody who passed KYC last year fails a sanctions check today | cancel that one holder at once, without invalidating everyone else's claim |
-| The signing key lives on a server | keep a second, cancel-only key so a leaked server key cannot approve anybody |
+| The signing key lives on a server | cancel with a second key that can do nothing else, so the owner key stays off the server |
 | The network is slow or down | never guess: a holder that could not be checked is shown as unchecked, never as fine |
 
 ## 3. Goals and non-goals
