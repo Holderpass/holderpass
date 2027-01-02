@@ -11,11 +11,12 @@ The rest of the documentation: [`PRD`](docs/PRD.md), [`ARCHITECTURE`](docs/ARCHI
 [`ESSENTIALS`](docs/ARCHITECTURE_ESSENTIALS.md), [`structure`](docs/project_structure.md),
 [`LIMITATIONS`](docs/LIMITATIONS.md), [`THREAT_MODEL`](docs/THREAT_MODEL.md).
 
-## Where it stands (28 December 2026)
+## Where it stands (2 January 2027)
 
 Built, tested, and run on testnet: signing in OpenZeppelin's exact format, the issuer contract with
-cancel and restore, the issuer's screen, the investor page, tagged releases, and Phase 1 except 1.16.
-Not built: the rest of the phases below. Testnet only, unaudited, no outside user yet.
+cancel and restore, the issuer's screen (which can also say what the token would do), the investor
+page, the browser demo, tagged releases, and Phase 1 except 1.16. Parts of later phases are done and
+ticked below; the rest is not built. Testnet only, unaudited, no outside user yet.
 
 ## Phase 0: the project is easy to enter
 
