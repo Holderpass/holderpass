@@ -33,6 +33,15 @@ type fakeDesk struct {
 	cancelled []string
 	wallets   []string
 	walletErr error
+	// how long each request's context had left: none if it had no deadline
+	listLeft, cancelLeft []time.Duration
+}
+
+func left(ctx context.Context) time.Duration {
+	if end, ok := ctx.Deadline(); ok {
+		return time.Until(end)
+	}
+	return 0
 }
 
 func (f *fakeDesk) SetWallet(identity string, topic uint32, wallet string) error {
@@ -43,7 +52,10 @@ func (f *fakeDesk) SetWallet(identity string, topic uint32, wallet string) error
 	return nil
 }
 
-func (f *fakeDesk) List(context.Context) []desk.View { return f.views }
+func (f *fakeDesk) List(ctx context.Context) []desk.View {
+	f.listLeft = append(f.listLeft, left(ctx))
+	return f.views
+}
 func (f *fakeDesk) Get(_ context.Context, identity string, topic uint32) (desk.View, bool) {
 	for _, v := range f.views {
 		if v.Identity == identity && v.Topic == topic {
@@ -62,7 +74,8 @@ func (f *fakeDesk) Issue(_ context.Context, identity string, topic uint32, refer
 	}
 	return nil
 }
-func (f *fakeDesk) Cancel(_ context.Context, identity string, topic uint32) error {
+func (f *fakeDesk) Cancel(ctx context.Context, identity string, topic uint32) error {
+	f.cancelLeft = append(f.cancelLeft, left(ctx))
 	f.cancelled = append(f.cancelled, identity)
 	return nil
 }
@@ -476,5 +489,21 @@ func TestActiveHolderPageHasNoCommand(t *testing.T) {
 func TestUnknownHolder(t *testing.T) {
 	if rec := signedIn(t, &fakeDesk{}, true).do("GET", holderPath, nil); rec.Code != http.StatusNotFound {
 		t.Fatalf("status %d", rec.Code)
+	}
+}
+
+// A page that asks the network stops asking after RequestLimit. A cancellation, once started, is not stopped.
+func TestHowLongARequestMayAskTheNetwork(t *testing.T) {
+	f := &fakeDesk{views: []desk.View{view(desk.Active, "Alice")}}
+	b := newBrowser(t, f, true)
+	b.do("POST", "/login", url.Values{"token": {token}})
+	b.do("GET", "/", nil)
+	b.do("POST", "/holders/"+alice+"/1/cancel", nil)
+
+	if len(f.listLeft) != 1 || f.listLeft[0] <= 0 || f.listLeft[0] > RequestLimit {
+		t.Fatalf("the list of holders had %v left, want at most %v", f.listLeft, RequestLimit)
+	}
+	if len(f.cancelLeft) != 1 || f.cancelLeft[0] != 0 {
+		t.Fatalf("the cancellation had a deadline: %v", f.cancelLeft)
 	}
 }

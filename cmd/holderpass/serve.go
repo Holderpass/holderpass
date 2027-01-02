@@ -114,6 +114,23 @@ func readServeSettings(args []string, getenv func(string) string) (*serveSetting
 	return &s, nil
 }
 
+// The limits on one connection to the screen. A cancellation is the slowest answer: loading the account, trying the
+// signed transaction, then up to 90 seconds for the network to confirm, each call to the RPC server given 20 seconds.
+// writeTimeout is longer than all of that, so that its outcome still reaches the browser.
+const (
+	headerTimeout = 10 * time.Second
+	readTimeout   = 30 * time.Second // the whole request, body included
+	writeTimeout  = 5 * time.Minute
+	idleTimeout   = 2 * time.Minute
+)
+
+func newServer(handler http.Handler) *http.Server {
+	return &http.Server{
+		Handler: handler, ReadHeaderTimeout: headerTimeout, ReadTimeout: readTimeout,
+		WriteTimeout: writeTimeout, IdleTimeout: idleTimeout,
+	}
+}
+
 func serve(args []string, getenv func(string) string, out io.Writer) error {
 	s, err := readServeSettings(args, getenv)
 	if err != nil {
@@ -164,6 +181,5 @@ func serve(args []string, getenv func(string) string, out io.Writer) error {
 	for _, warning := range warnings {
 		fmt.Fprintln(out, "Warning:", warning)
 	}
-	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
-	return server.Serve(listener)
+	return newServer(handler).Serve(listener)
 }

@@ -61,6 +61,10 @@ const (
 	// from the same address, and the screen has one password.
 	loginTries  = 5
 	loginWindow = time.Minute
+	// RequestLimit is how long one request may spend asking the network. A
+	// holder not checked by then is shown as not checked, and nothing is
+	// signed. A cancellation runs on past it: see cancel.
+	RequestLimit = 2 * time.Minute
 )
 
 //go:embed pages
@@ -115,7 +119,9 @@ func New(cfg Config) (http.Handler, error) {
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("Cache-Control", "no-store")
 		r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
-		guarded.ServeHTTP(w, r)
+		ctx, done := context.WithTimeout(r.Context(), RequestLimit)
+		defer done()
+		guarded.ServeHTTP(w, r.WithContext(ctx))
 	}), nil
 }
 

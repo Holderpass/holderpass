@@ -1,9 +1,15 @@
 package main
 
 import (
+	"fmt"
+	"io"
+	"net"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/holderpass/holderpass/internal/web"
 	"github.com/stellar/go-stellar-sdk/keypair"
 )
 
@@ -115,5 +121,44 @@ func TestServeIsTestnetOnly(t *testing.T) {
 				t.Fatalf("the refusal does not say why: %v", err)
 			}
 		})
+	}
+}
+
+// A browser that stops halfway through a form must not hold a connection for ever.
+func TestAHalfSentRequestIsCutOff(t *testing.T) {
+	read := make(chan error, 1)
+	server := newServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, err := io.ReadAll(r.Body)
+		read <- err
+	}))
+	if server.ReadTimeout != readTimeout || server.WriteTimeout != writeTimeout || server.IdleTimeout != idleTimeout || server.ReadHeaderTimeout != headerTimeout {
+		t.Fatalf("limits: %+v", server)
+	}
+	if writeTimeout <= web.RequestLimit {
+		t.Fatalf("a page may ask the network for %v but must be written within %v", web.RequestLimit, writeTimeout)
+	}
+	server.ReadTimeout = 200 * time.Millisecond // not half a minute in a test
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go server.Serve(listener)
+	defer server.Close()
+
+	conn, err := net.Dial("tcp", listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	fmt.Fprint(conn, "POST /holders HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\nidentity=")
+
+	select {
+	case err := <-read:
+		if err == nil {
+			t.Fatal("half a body was read as a whole one")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the server is still waiting for the rest of the body")
 	}
 }

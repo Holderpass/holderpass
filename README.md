@@ -186,6 +186,7 @@ Where a command would fix it (register the wallet, or make the token accept your
 - **It holds your signing key.** Whoever controls the machine can approve holders for your token. Treat it like the key.
 - **The cancelling key is deliberately weak.** If it leaks, someone can lock your holders out until you restore them, but can't approve anybody. Don't use the owner key here.
 - **It listens on 127.0.0.1 and speaks plain HTTP**, with one shared password. For a team, put it behind a VPN or a proxy that does TLS and proper sign-in, and start it with `-behind-tls-proxy` so the browser only sends the session cookie over HTTPS.
+- **It does not wait for ever** (in builds from `main`, until the next release). A request that arrives too slowly is cut off after 30 seconds, and a page stops asking the network after two minutes, showing what it could not check as not checked. A cancellation already started is not stopped.
 - **What it stores:** one file, `holders.json`, with identity contract addresses, the reference and wallet address you typed, signed claims and dates. No keys. Back it up. Only one copy of Holderpass can use it at a time: a second one refuses to start. It leaves an empty `holders.json.lock` beside it, which is safe to ignore.
 
 ## The investor's page

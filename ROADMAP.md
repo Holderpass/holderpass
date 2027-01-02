@@ -15,7 +15,7 @@ The rest of the documentation: [`PRD`](docs/PRD.md), [`ARCHITECTURE`](docs/ARCHI
 
 Built, tested, and run on testnet: signing in OpenZeppelin's exact format, the issuer contract with
 cancel and restore, the issuer's screen (which can also say what the token would do), the investor
-page, the browser demo, tagged releases, and Phase 1 except 1.16. Parts of later phases are done and
+page, the browser demo, tagged releases, and Phase 1. Parts of later phases are done and
 ticked below; the rest is not built. Testnet only, unaudited, no outside user yet.
 
 ## Phase 0: the project is easy to enter
@@ -51,7 +51,7 @@ Problems found by reading the code and trying it, all described in [`LIMITATIONS
 - [x] 1.13 With more than 50 holders, the list never reached the later ones unless it was reloaded within a minute, because the first 50 used up every load. Check those waiting longest first, and list the unchecked apart (S, 2026-12-26: released in v0.1.2)
 - [x] 1.14 The screen called a holder "Active" after checking only their claim. Say "Claim valid" and what is not checked (S, 2026-12-26: released in v0.1.2)
 - [x] 1.15 Match what the token does: given its identity registry, say when a wallet is not registered, is frozen, or is missing a claim on another topic (L, 2026-12-28: `serve -token -identity-registry` and a wallet per holder; the yes or no is the token verifier's own `verify_identity`, compared with OpenZeppelin's token on testnet by `scripts/check-what-the-screen-says.sh`. The compliance contract's transfer rules are not checked. Not in a release yet)
-- [ ] 1.16 The web server limits only how long request headers may take. Limit the whole request too (S)
+- [x] 1.16 The web server limits only how long request headers may take. Limit the whole request too (S, 2027-01-02: a half-sent request is cut off after 30 seconds and an answer must be written within 5 minutes; a page stops asking the network after 2 minutes and shows what it could not check as not checked, while a cancellation already started runs on. Not in a release yet)
 - [x] 1.17 The demo and the investor page offered the lowest network fee, which a busy testnet can leave waiting until it times out, as it did to stellar-cli on 28 December. Offer 10000 stroops, as `scripts/test-stack.sh` does (S, 2026-12-30)
 - [x] 1.18 When the network answered "try again later", the investor page told the holder to check their XLM. Send the same signed transaction again, and if it stays busy say that it is busy (S, 2026-12-31)
 - [x] 1.19 A link whose contracts are no longer on testnet, which is wiped from time to time, showed "We couldn't check your link" and offered to try again for ever. Say it no longer works and that a new one is needed (S, 2026-12-31)
@@ -181,6 +181,7 @@ networks, other signature schemes, putting anything beyond the expiry into a cla
 
 | Date | Change |
 |---|---|
+| 2027-01-02 | The screen limits how long a request may take, not only its headers: 1.16 done |
 | 2026-12-31 | Reference limit counted in characters: 1.23 found and done |
 | 2026-12-31 | A wrong address is explained in words: 1.22 found and done |
 | 2026-12-31 | `serve` checks its settings against the network as it starts: 4.14 found and done |

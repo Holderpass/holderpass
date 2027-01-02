@@ -14,13 +14,12 @@ Template:
 
 To see a change on testnet, `./scripts/test-stack.sh` sets up a token, an investor and the screen.
 
-## Open first (8)
+## Open first (7)
 
 | Task | Where | Done when | Roadmap | Size |
 |---|---|---|---|---|
 | **Show how to restore a cancelled holder** *(good first issue)* | `internal/web/` | a cancelled holder's page shows the `restore` call with issuer, identity and topic filled in, and says only the owner can run it; a web test covers it. The owner key never enters Holderpass | 4.7 | S |
 | **Back up and restore `holders.json`** *(good first issue)* | `cmd/holderpass/`, `internal/desk/` | a command writes a copy while the screen is stopped; a restore refuses a file for another issuer or network; tests cover both | 4.6 | S |
-| **Time limits on the web server** *(good first issue)* | `cmd/holderpass/serve.go` | a request body sent too slowly is closed by the server, shown by a test | 1.16 | S |
 | **Guide: a holder loses their wallet** *(good first issue)* | `docs/` | it covers recovering the identity and the balance with real commands, run once on testnet, and says which steps only the token's admin can do | 4.5 | S |
 | **Keyboard and screen reader pass** *(good first issue)* | `internal/web/pages/`, `investor/` | every action on both screens works with a keyboard alone; what was found and fixed is listed in the pull request | 4.10 | S |
 | **Check our issuer with tokens set up other ways** | `scripts/`, `docs/LIMITATIONS.md` | a written result for BootNode's registry, an OpenZeppelin Wizard export and an IssuerDesk token: trusts our issuer, accepts our claim, refuses after a cancel. Failures are recorded | 2.5, 2.7 | M |

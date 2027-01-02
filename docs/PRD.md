@@ -47,7 +47,7 @@ Be honest about the evidence:
 | Claims expire (a year is common) | show who needs renewing, and who has been sent a renewal but has not added it |
 | Somebody who passed KYC last year fails a sanctions check today | cancel that one holder at once, without invalidating everyone else's claim |
 | The signing key lives on a server | cancel with a second key that can do nothing else, so the owner key stays off the server |
-| The network is slow or down | never guess: a holder that could not be checked is shown as unchecked, never as fine |
+| The network is slow or down | never guess: a holder that could not be checked is shown as unchecked, never as fine; a page stops asking after 2 minutes rather than never answering |
 
 ## 3. Goals and non-goals
 
